@@ -13,7 +13,7 @@
   <!-- Tailwind CSS CDN -->
   <script src="https://cdn.tailwindcss.com"></script>
 
-  <!-- 非阻塞載入 Inter 字體（中文直接優先使用裝置內建系統字體，避免下載數 MB 中文字型拖慢速度） -->
+  <!-- 非阻塞載入 Inter 字體（中文優先使用裝置內建系統字體） -->
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" media="print" onload="this.media='all'" />
@@ -69,6 +69,60 @@
     .no-scrollbar {
       -ms-overflow-style: none;
       scrollbar-width: none;
+    }
+
+    /* 現場照片總覽專屬列印樣式 */
+    @media print {
+      @page {
+        size: A4 portrait;
+        margin: 12mm;
+      }
+      body {
+        background: #ffffff !important;
+        color: #0f172a !important;
+      }
+      header,
+      footer,
+      #threeWeekPanel,
+      #floorsContainer,
+      #toastContainer,
+      .no-print {
+        display: none !important;
+      }
+      main {
+        max-width: 100% !important;
+        padding: 0 !important;
+        margin: 0 !important;
+      }
+      #sitePhotosPanel {
+        display: block !important;
+      }
+      .print-report-wrap {
+        background: #ffffff !important;
+        border: none !important;
+        box-shadow: none !important;
+        padding: 0 !important;
+      }
+      .print-floor-block {
+        background: #ffffff !important;
+        border: 1px solid #cbd5e1 !important;
+        color: #0f172a !important;
+        break-inside: avoid;
+        page-break-inside: avoid;
+        margin-bottom: 14px !important;
+      }
+      .print-photo-card {
+        background: #f8fafc !important;
+        border: 1px solid #cbd5e1 !important;
+        break-inside: avoid;
+        page-break-inside: avoid;
+      }
+      .print-text-dark {
+        color: #0f172a !important;
+      }
+      .print-text-muted {
+        color: #475569 !important;
+      }
     }
   </style>
 </head>
@@ -133,7 +187,7 @@
 
       <!-- 第二列：區域分頁切換 + 總體進度條與樓層篩選控制 -->
       <div class="mt-3 pt-3 border-t border-slate-800/80 flex flex-col lg:flex-row lg:items-center justify-between gap-3">
-        <!-- 分頁切換（第一頁：三周進度 + 全部區域 + Excel 3個分頁） -->
+        <!-- 分頁切換（三周進度 + 現場照片 + 全部區域 + Excel 3個分頁） -->
         <div id="zoneTabsContainer" class="flex items-stretch gap-2 overflow-x-auto no-scrollbar pb-0.5">
           <!-- 由 JS 動態產生 -->
         </div>
@@ -165,7 +219,7 @@
     </div>
   </header>
 
-  <!-- ==================== 主內容區：獨立三周進度分頁 + 各樓層進度卡片 ==================== -->
+  <!-- ==================== 主內容區：獨立三周進度分頁 + 現場照片分頁 + 各樓層進度卡片 ==================== -->
   <main class="flex-1 max-w-[1600px] w-full mx-auto px-3 sm:px-6 py-4 sm:py-6 space-y-4">
     <!-- 第一分頁：獨立三周進度總覽（上周、本周、下周，清楚列出區域、樓層、工項） -->
     <section id="threeWeekPanel" class="bg-slate-900/90 border border-slate-800 rounded-2xl shadow-lg overflow-hidden">
@@ -178,6 +232,58 @@
       </div>
       <div id="threeWeekGrid" class="p-3 sm:p-4 grid grid-cols-1 md:grid-cols-3 gap-3 sm:gap-4">
         <!-- 由 JS 動態產生上周、本周、下周卡片 -->
+      </div>
+    </section>
+
+    <!-- 第二分頁：現場照片紀錄（1F-27F 拍照上傳、備註、手動刪除、各樓層圖文總覽與列印） -->
+    <section id="sitePhotosPanel" class="hidden space-y-4">
+      <div class="no-print bg-slate-900/90 border border-slate-800 rounded-2xl p-3.5 sm:p-4 shadow-lg flex flex-wrap items-center justify-between gap-3">
+        <div class="flex items-center gap-2.5">
+          <span class="w-9 h-9 rounded-xl bg-sky-500/20 text-sky-300 border border-sky-500/30 flex items-center justify-center shrink-0">
+            <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 9a2 2 0 012-2h.93a2 2 0 001.664-.89l.812-1.22A2 2 0 0110.07 4h3.86a2 2 0 011.664.89l.812 1.22A2 2 0 0018.07 7H19a2 2 0 012 2v9a2 2 0 01-2 2H5a2 2 0 01-2-2V9z" />
+              <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 13a3 3 0 11-6 0 3 3 0 016 0z" />
+            </svg>
+          </span>
+          <div>
+            <div class="flex items-center gap-2 flex-wrap">
+              <h2 class="text-sm sm:text-base font-bold text-white">現場照片紀錄（1F – 27F）</h2>
+              <span id="sitePhotosTotalBadge" class="px-2 py-0.5 text-xs font-semibold rounded-full bg-sky-500/15 text-sky-300 border border-sky-500/30 tabular-nums">共 0 張</span>
+            </div>
+            <p class="text-xs text-slate-400 mt-0.5">各樓層可直接拍照或上傳照片並填寫備註，切換「總覽 / 列印」即可一次檢視與列印</p>
+          </div>
+        </div>
+
+        <div class="flex items-center gap-2 flex-wrap">
+          <div class="inline-flex bg-slate-950/80 border border-slate-700 rounded-xl p-1">
+            <button type="button" id="btnPhotoModeManage" class="px-3 py-1.5 rounded-lg text-xs sm:text-sm font-semibold transition cursor-pointer bg-sky-600 text-white">
+              樓層上傳管理
+            </button>
+            <button type="button" id="btnPhotoModeOverview" class="px-3 py-1.5 rounded-lg text-xs sm:text-sm font-semibold transition cursor-pointer text-slate-300 hover:text-white">
+              各樓層總覽
+            </button>
+          </div>
+
+          <button type="button" id="btnToggleOnlyWithPhotos" class="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 text-xs sm:text-sm font-medium transition cursor-pointer">
+            <span id="onlyWithPhotosDot" class="w-2 h-2 rounded-full bg-slate-500"></span>
+            <span>只看有照片</span>
+          </button>
+
+          <button type="button" id="btnPrintSitePhotos" class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs sm:text-sm font-semibold shadow-md shadow-emerald-900/30 transition cursor-pointer">
+            <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17 17h2a2 2 0 002-2v-4a2 2 0 00-2-2H5a2 2 0 00-2 2v4a2 2 0 002 2h2m2 4h6a2 2 0 002-2v-4a2 2 0 00-2-2H9a2 2 0 00-2 2v4a2 2 0 002 2zm8-12V5a2 2 0 00-2-2H9a2 2 0 00-2 2v4h10z" />
+            </svg>
+            <span>列印總覽</span>
+          </button>
+        </div>
+      </div>
+
+      <!-- 隱藏的拍照與相簿上傳輸入框 -->
+      <input type="file" id="sitePhotoCameraInput" accept="image/*" capture="environment" class="hidden" />
+      <input type="file" id="sitePhotoGalleryInput" accept="image/*" multiple class="hidden" />
+
+      <div id="sitePhotosContent" class="space-y-4">
+        <!-- 由 JS 動態產生 1F-27F 上傳區 或 各樓層圖文總覽 -->
       </div>
     </section>
 
@@ -364,6 +470,27 @@
     </div>
   </div>
 
+  <!-- ==================== 彈出視窗：現場照片放大檢視 ==================== -->
+  <div id="photoLightboxModal" class="no-print fixed inset-0 z-50 hidden items-center justify-center bg-black/90 backdrop-blur-sm p-3 sm:p-6">
+    <div class="bg-slate-900 border border-slate-700 rounded-2xl max-w-4xl w-full max-h-[92vh] flex flex-col overflow-hidden shadow-2xl">
+      <div class="px-4 py-3 bg-slate-800/90 border-b border-slate-700 flex items-center justify-between gap-2 shrink-0">
+        <div>
+          <h3 id="lightboxTitle" class="text-sm sm:text-base font-bold text-white">現場照片</h3>
+          <p id="lightboxTime" class="text-xs text-slate-400"></p>
+        </div>
+        <button type="button" id="closePhotoLightboxModal" class="p-1.5 rounded-xl text-slate-400 hover:text-white hover:bg-slate-700 transition cursor-pointer">
+          <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/></svg>
+        </button>
+      </div>
+      <div class="flex-1 overflow-auto bg-slate-950 flex items-center justify-center p-3">
+        <img id="lightboxImage" src="" alt="現場照片放大" class="max-h-[70vh] max-w-full rounded-xl object-contain shadow-xl" />
+      </div>
+      <div class="px-4 py-3 bg-slate-900 border-t border-slate-800 shrink-0">
+        <p id="lightboxCaption" class="text-sm text-slate-200 whitespace-pre-wrap break-words"></p>
+      </div>
+    </div>
+  </div>
+
   <!-- ==================== 浮動通知訊息 (Toast) ==================== -->
   <div id="toastContainer" class="fixed bottom-4 right-4 z-50 flex flex-col gap-2 max-w-xs sm:max-w-sm pointer-events-none"></div>
 
@@ -385,6 +512,7 @@
     const DEFAULT_FLOORS = Array.from({ length: 27 }, (_, i) => `${i + 1}F`);
     const LOCAL_STORAGE_KEY = "renovation_tracker_state_v2";
     const LOCAL_PLANS_KEY = "renovation_tracker_plans_v1";
+    const LOCAL_SITE_PHOTOS_KEY = "renovation_tracker_site_photos_v1";
     const XLSX_CDN_URL = "https://cdn.sheetjs.com/xlsx-0.20.2/package/dist/xlsx.full.min.js";
 
     const DEFAULT_ZONES = [
@@ -556,6 +684,12 @@
       },
       floorsData: buildDefaultFloorsData(DEFAULT_FLOORS, DEFAULT_ZONES),
       floorPlans: {},
+      sitePhotos: [],
+      sitePhotoViewMode: "manage",
+      sitePhotoOnlyWithPhotos: false,
+      sitePhotosListenerStarted: false,
+      sitePhotosLoading: false,
+      pendingUploadFloor: null,
       activeZoneFilter: "THREE_WEEK",
       floorFilter: "ALL",
       sortDesc: false,
@@ -571,14 +705,15 @@
     let appId = "fubon-renovation-v1";
     let deleteConfirmTimer = null;
     const remarkTimers = new Map();
+    const photoCaptionTimers = new Map();
+    const photoDeleteTimers = new Map();
 
     // =========================================================================
-    // 2. Toast 通知、狀態指示燈、本機快取與雲端同步 (Firebase Firestore)
+    // 2. 通知、本機快取與 Firebase 背景非同步連線
     // =========================================================================
     function showToast(message, type = "info") {
       const container = document.getElementById("toastContainer");
       if (!container) return;
-
       const styles = {
         success: "bg-emerald-950/95 border-emerald-500/50 text-emerald-200",
         error: "bg-rose-950/95 border-rose-500/50 text-rose-200",
@@ -697,22 +832,133 @@
       return fb.doc(db, "artifacts", appId, "public", "data", "renovation_floorplans", floorName);
     }
 
-    async function persistTaskField(floorName, zoneId, taskId, updates) {
-      saveLocalCache();
+    function getSitePhotosColRef() {
+      return fb.collection(db, "artifacts", appId, "public", "data", "renovation_site_photos");
+    }
+
+    function getSitePhotoDocRef(photoId) {
+      return fb.doc(db, "artifacts", appId, "public", "data", "renovation_site_photos", photoId);
+    }
+
+    function saveLocalSitePhotos() {
+      try {
+        localStorage.setItem(LOCAL_SITE_PHOTOS_KEY, JSON.stringify(state.sitePhotos));
+      } catch (e) {
+        console.warn("本機現場照片快取空間不足:", e);
+      }
+    }
+
+    function loadLocalSitePhotos() {
+      try {
+        const raw = localStorage.getItem(LOCAL_SITE_PHOTOS_KEY);
+        if (!raw) return;
+        const parsed = JSON.parse(raw);
+        if (Array.isArray(parsed)) {
+          state.sitePhotos = parsed;
+        }
+      } catch (e) {
+        console.warn("讀取本機現場照片快取失敗:", e);
+      }
+    }
+
+    function ensureSitePhotosSubscribed() {
+      if (state.sitePhotos.length === 0) {
+        loadLocalSitePhotos();
+      }
+      if (state.sitePhotosListenerStarted || !state.cloudEnabled || !db || !fb) return;
+
+      state.sitePhotosListenerStarted = true;
+      state.sitePhotosLoading = true;
+      if (state.activeZoneFilter === "SITE_PHOTOS") renderSitePhotosPanel();
+
+      fb.onSnapshot(
+        getSitePhotosColRef(),
+        (querySnap) => {
+          const list = [];
+          querySnap.forEach((docSnap) => {
+            const d = docSnap.data();
+            if (d && d.floor && d.imageData) {
+              list.push({
+                id: docSnap.id,
+                floor: String(d.floor),
+                imageData: String(d.imageData),
+                caption: String(d.caption ?? ""),
+                createdAt: Number(d.createdAt || 0)
+              });
+            }
+          });
+          list.sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0));
+          state.sitePhotos = list;
+          state.sitePhotosLoading = false;
+          saveLocalSitePhotos();
+          if (state.activeZoneFilter === "SITE_PHOTOS") {
+            renderSitePhotosPanel();
+          }
+        },
+        (err) => {
+          console.error("現場照片監聽錯誤:", err);
+          state.sitePhotosLoading = false;
+          if (state.activeZoneFilter === "SITE_PHOTOS") {
+            renderSitePhotosPanel();
+          }
+        }
+      );
+    }
+
+    async function saveSitePhotoDoc(photoObj) {
+      state.sitePhotos = [photoObj, ...state.sitePhotos.filter((p) => p.id !== photoObj.id)];
+      saveLocalSitePhotos();
+      if (state.cloudEnabled && db && fb) {
+        await fb.setDoc(getSitePhotoDocRef(photoObj.id), photoObj);
+      }
+    }
+
+    async function updateSitePhotoCaption(photoId, captionText) {
+      const target = state.sitePhotos.find((p) => p.id === photoId);
+      if (target) target.caption = captionText;
+      saveLocalSitePhotos();
       if (!state.cloudEnabled || !db || !fb) return;
       try {
-        const floorRef = getFloorDocRef(floorName);
-        const payload = {};
-        Object.entries(updates).forEach(([k, v]) => {
-          payload[`zones.${zoneId}.tasks.${taskId}.${k}`] = v;
-        });
-        await fb.updateDoc(floorRef, payload);
+        await fb.updateDoc(getSitePhotoDocRef(photoId), { caption: captionText });
+      } catch (err) {
+        console.error("更新現場照片備註失敗:", err);
+      }
+    }
+
+    async function deleteSitePhotoDoc(photoId) {
+      state.sitePhotos = state.sitePhotos.filter((p) => p.id !== photoId);
+      saveLocalSitePhotos();
+      if (state.cloudEnabled && db && fb) {
+        await fb.deleteDoc(getSitePhotoDocRef(photoId));
+      }
+    }
+
+    function formatDateTime(ts) {
+      if (!ts) return "";
+      const d = new Date(ts);
+      if (isNaN(d.getTime())) return "";
+      const y = d.getFullYear();
+      const m = String(d.getMonth() + 1).padStart(2, "0");
+      const day = String(d.getDate()).padStart(2, "0");
+      const hh = String(d.getHours()).padStart(2, "0");
+      const mm = String(d.getMinutes()).padStart(2, "0");
+      return `${y}/${m}/${day} ${hh}:${mm}`;
+    }
+
+    async function persistTaskField(floorName, zoneId, taskId, patch) {
+      saveLocalCache();
+      if (!state.cloudEnabled || !db || !fb) return;
+      const updatePayload = {};
+      Object.entries(patch).forEach(([k, v]) => {
+        updatePayload[`zones.${zoneId}.tasks.${taskId}.${k}`] = v;
+      });
+      try {
+        await fb.updateDoc(getFloorDocRef(floorName), updatePayload);
       } catch {
         try {
           await fb.setDoc(getFloorDocRef(floorName), state.floorsData[floorName]);
         } catch (err2) {
           console.error(`更新 ${floorName} 工項失敗:`, err2);
-          showToast("雲端同步失敗，已暫存本機", "error");
         }
       }
     }
@@ -836,22 +1082,26 @@
         await authMod.signInAnonymously(auth);
         state.cloudEnabled = true;
 
+        if (state.activeZoneFilter === "SITE_PHOTOS") {
+          ensureSitePhotosSubscribed();
+        }
+
         fsMod.onSnapshot(
           getMetaDocRef(),
-          async (snap) => {
+          async (docSnap) => {
             clearTimeout(connectTimeout);
-            if (snap.exists()) {
-              const incomingMeta = snap.data();
-              const norm = normalizeMetaAndData(incomingMeta, state.floorsData);
+            if (docSnap.exists()) {
+              const norm = normalizeMetaAndData(docSnap.data(), state.floorsData);
               state.meta = norm.meta;
               state.floorsData = norm.floorsData;
               saveLocalCache();
               renderAll();
-
               if (norm.changed) {
                 try {
                   await fsMod.setDoc(getMetaDocRef(), state.meta);
-                } catch {}
+                } catch (syncErr) {
+                  console.warn("自動更新 Meta 失敗:", syncErr);
+                }
               }
             } else {
               try {
@@ -860,6 +1110,7 @@
                 console.warn("初始化雲端資料失敗:", initErr);
               }
             }
+
             if (!state.cloudReady) {
               state.cloudReady = true;
               setSyncBadge("online", "雲端即時同步");
@@ -922,7 +1173,7 @@
     }
 
     // =========================================================================
-    // 3. 畫面渲染：三周進度看板、分頁切換、樓層選單、進度條與各樓層卡片
+    // 3. 畫面渲染：三周進度看板、現場照片分頁、分頁切換、樓層選單、進度條與各樓層卡片
     // =========================================================================
     function parseScheduleDate(rawStr, refDate = new Date()) {
       const s = String(rawStr || "").trim();
@@ -1128,7 +1379,7 @@
     }
 
     function getVisibleZones() {
-      if (state.activeZoneFilter === "ALL" || state.activeZoneFilter === "THREE_WEEK") {
+      if (state.activeZoneFilter === "ALL" || state.activeZoneFilter === "THREE_WEEK" || state.activeZoneFilter === "SITE_PHOTOS") {
         return state.meta.zones;
       }
       return state.meta.zones.filter((z) => z.id === state.activeZoneFilter);
@@ -1141,6 +1392,7 @@
     function renderAll() {
       renderZoneTabs();
       renderThreeWeekPanel();
+      renderSitePhotosPanel();
       renderFloorJumpSelect();
       renderOverallProgress();
       renderFloors();
@@ -1152,6 +1404,7 @@
 
       const tabs = [
         { id: "THREE_WEEK", label: "三周進度" },
+        { id: "SITE_PHOTOS", label: "現場照片" },
         { id: "ALL", label: "全部區域" },
         ...state.meta.zones.map((z) => ({ id: z.id, label: z.name }))
       ];
@@ -1160,10 +1413,13 @@
         .map((tab) => {
           const active = state.activeZoneFilter === tab.id;
           const isThreeWeek = tab.id === "THREE_WEEK";
+          const isSitePhotos = tab.id === "SITE_PHOTOS";
           const cls = active
             ? (isThreeWeek
                 ? "bg-amber-500 text-slate-950 border-amber-400 shadow-md shadow-amber-900/40 font-bold"
-                : "bg-emerald-600 text-white border-emerald-500 shadow-md shadow-emerald-900/40")
+                : isSitePhotos
+                  ? "bg-sky-500 text-slate-950 border-sky-400 shadow-md shadow-sky-900/40 font-bold"
+                  : "bg-emerald-600 text-white border-emerald-500 shadow-md shadow-emerald-900/40")
             : "bg-slate-800/90 text-slate-300 border-slate-700 hover:bg-slate-700 hover:text-white";
 
           return `
@@ -1181,6 +1437,9 @@
       container.querySelectorAll(".zone-tab-btn").forEach((btn) => {
         btn.addEventListener("click", () => {
           state.activeZoneFilter = btn.dataset.zoneTab;
+          if (state.activeZoneFilter === "SITE_PHOTOS") {
+            ensureSitePhotosSubscribed();
+          }
           renderAll();
         });
       });
@@ -1223,7 +1482,7 @@
 
     function renderOverallProgress() {
       const visibleZones = getVisibleZones();
-      const targetFloors = (state.activeZoneFilter === "THREE_WEEK" || state.floorFilter === "ALL")
+      const targetFloors = (state.activeZoneFilter === "THREE_WEEK" || state.activeZoneFilter === "SITE_PHOTOS" || state.floorFilter === "ALL")
         ? state.meta.floors
         : state.meta.floors.filter((f) => f === state.floorFilter);
 
@@ -1315,9 +1574,10 @@
       if (!container) return;
 
       const isThreeWeekTab = state.activeZoneFilter === "THREE_WEEK";
-      container.classList.toggle("hidden", isThreeWeekTab);
+      const isSitePhotosTab = state.activeZoneFilter === "SITE_PHOTOS";
+      container.classList.toggle("hidden", isThreeWeekTab || isSitePhotosTab);
       if (floorControls) floorControls.classList.toggle("hidden", isThreeWeekTab);
-      if (isThreeWeekTab) return;
+      if (isThreeWeekTab || isSitePhotosTab) return;
 
       const visibleZones = getVisibleZones();
       const sortedFloors = getSortedFloors();
@@ -1444,8 +1704,240 @@
       renderOverallProgress();
     }
 
+    function renderSitePhotosPanel() {
+      const panel = document.getElementById("sitePhotosPanel");
+      const content = document.getElementById("sitePhotosContent");
+      if (!panel || !content) return;
+
+      const isSitePhotosTab = state.activeZoneFilter === "SITE_PHOTOS";
+      panel.classList.toggle("hidden", !isSitePhotosTab);
+      if (!isSitePhotosTab) return;
+
+      const totalBadge = document.getElementById("sitePhotosTotalBadge");
+      if (totalBadge) totalBadge.textContent = `共 ${state.sitePhotos.length} 張`;
+
+      const btnManage = document.getElementById("btnPhotoModeManage");
+      const btnOverview = document.getElementById("btnPhotoModeOverview");
+      const btnOnly = document.getElementById("btnToggleOnlyWithPhotos");
+      const onlyDot = document.getElementById("onlyWithPhotosDot");
+
+      if (btnManage && btnOverview) {
+        const isOverview = state.sitePhotoViewMode === "overview";
+        btnManage.className = `px-3 py-1.5 rounded-lg text-xs sm:text-sm font-semibold transition cursor-pointer ${!isOverview ? "bg-sky-600 text-white" : "text-slate-300 hover:text-white"}`;
+        btnOverview.className = `px-3 py-1.5 rounded-lg text-xs sm:text-sm font-semibold transition cursor-pointer ${isOverview ? "bg-sky-600 text-white" : "text-slate-300 hover:text-white"}`;
+        if (btnOnly) btnOnly.classList.toggle("hidden", isOverview);
+      }
+
+      if (onlyDot && btnOnly) {
+        onlyDot.className = `w-2 h-2 rounded-full ${state.sitePhotoOnlyWithPhotos ? "bg-sky-400" : "bg-slate-500"}`;
+        btnOnly.classList.toggle("border-sky-500/60", state.sitePhotoOnlyWithPhotos);
+        btnOnly.classList.toggle("text-sky-200", state.sitePhotoOnlyWithPhotos);
+      }
+
+      if (state.sitePhotosLoading && state.sitePhotos.length === 0) {
+        content.innerHTML = `
+          <div class="bg-slate-900/90 border border-slate-800 rounded-2xl py-16 flex flex-col items-center justify-center text-slate-400">
+            <div class="w-9 h-9 border-4 border-slate-700 border-t-sky-400 rounded-full animate-spin mb-3"></div>
+            <p class="text-xs sm:text-sm">正在從雲端讀取現場照片...</p>
+          </div>
+        `;
+        return;
+      }
+
+      const photosByFloor = {};
+      state.sitePhotos.forEach((p) => {
+        if (!photosByFloor[p.floor]) photosByFloor[p.floor] = [];
+        photosByFloor[p.floor].push(p);
+      });
+
+      const sortedFloors = getSortedFloors();
+      const filteredFloors = state.floorFilter === "ALL"
+        ? sortedFloors
+        : sortedFloors.filter((f) => f === state.floorFilter);
+
+      if (state.sitePhotoViewMode === "overview") {
+        const floorsWithPhotos = filteredFloors.filter((f) => (photosByFloor[f]?.length || 0) > 0);
+        const totalShownPhotos = floorsWithPhotos.reduce((acc, f) => acc + photosByFloor[f].length, 0);
+
+        if (floorsWithPhotos.length === 0) {
+          content.innerHTML = `
+            <div class="bg-slate-900/90 border border-slate-800 rounded-2xl py-14 px-4 text-center">
+              <p class="text-slate-300 text-sm sm:text-base font-semibold">目前尚無可總覽或列印的現場照片</p>
+              <p class="text-slate-400 text-xs mt-1">請先切回「樓層上傳管理」為各樓層拍照或上傳照片</p>
+            </div>
+          `;
+          return;
+        }
+
+        const reportHeaderHtml = `
+          <div class="pb-3 mb-4 border-b border-slate-700 flex flex-wrap items-end justify-between gap-2">
+            <div>
+              <h3 class="text-lg sm:text-xl font-bold text-white print-text-dark">裝修進度管制表 — 各樓層現場照片總覽</h3>
+              <p class="text-xs text-slate-400 print-text-muted mt-0.5">涵蓋 ${floorsWithPhotos.length} 個樓層 ‧ 共 ${totalShownPhotos} 張現場照片</p>
+            </div>
+            <div class="text-xs text-slate-400 print-text-muted tabular-nums">列印日期：${escapeHtml(formatDateTime(Date.now()))}</div>
+          </div>
+        `;
+
+        const floorsOverviewHtml = floorsWithPhotos
+          .map((floorName) => {
+            const list = photosByFloor[floorName];
+            const cardsHtml = list
+              .map((photo, idx) => `
+                <div class="print-photo-card bg-slate-950/70 border border-slate-800 rounded-xl overflow-hidden flex flex-col">
+                  <div class="bg-slate-950 flex items-center justify-center overflow-hidden border-b border-slate-800/80">
+                    <img
+                      src="${photo.imageData}"
+                      alt="${escapeHtml(floorName)} 現場照片 ${idx + 1}"
+                      data-action="open-photo-lightbox"
+                      data-photo-id="${escapeHtml(photo.id)}"
+                      class="w-full h-56 sm:h-60 object-contain cursor-zoom-in"
+                    />
+                  </div>
+                  <div class="p-3 flex-1 flex flex-col justify-between gap-1.5">
+                    <p class="text-xs sm:text-sm text-slate-100 print-text-dark whitespace-pre-wrap break-words leading-relaxed">${photo.caption ? escapeHtml(photo.caption) : `<span class="text-slate-500 italic">（無文字備註）</span>`}</p>
+                    <div class="text-[11px] text-slate-400 print-text-muted tabular-nums flex items-center justify-between pt-1 border-t border-slate-800/60">
+                      <span>#${idx + 1}</span>
+                      <span>${escapeHtml(formatDateTime(photo.createdAt))}</span>
+                    </div>
+                  </div>
+                </div>
+              `)
+              .join("");
+
+            return `
+              <div class="print-floor-block bg-slate-900/90 border border-slate-800 rounded-2xl p-3.5 sm:p-4 mb-4">
+                <div class="flex items-center justify-between gap-2 pb-2.5 mb-3 border-b border-slate-800">
+                  <div class="flex items-center gap-2">
+                    <span class="px-2.5 py-0.5 rounded-lg bg-sky-500/20 border border-sky-500/40 text-sm font-bold text-sky-300 print-text-dark">${escapeHtml(floorName)}</span>
+                    <span class="text-xs text-slate-400 print-text-muted">${list.length} 張照片</span>
+                  </div>
+                </div>
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+                  ${cardsHtml}
+                </div>
+              </div>
+            `;
+          })
+          .join("");
+
+        content.innerHTML = `
+          <div class="print-report-wrap bg-slate-900/60 border border-slate-800 rounded-2xl p-4 sm:p-6">
+            ${reportHeaderHtml}
+            ${floorsOverviewHtml}
+          </div>
+        `;
+        return;
+      }
+
+      // 樓層上傳管理模式（1F-27F）
+      const floorsToShow = state.sitePhotoOnlyWithPhotos
+        ? filteredFloors.filter((f) => (photosByFloor[f]?.length || 0) > 0)
+        : filteredFloors;
+
+      if (floorsToShow.length === 0) {
+        content.innerHTML = `
+          <div class="bg-slate-900/90 border border-slate-800 rounded-2xl py-12 text-center text-slate-400 text-sm">
+            目前沒有符合篩選條件的樓層照片
+          </div>
+        `;
+        return;
+      }
+
+      content.innerHTML = floorsToShow
+        .map((floorName) => {
+          const list = photosByFloor[floorName] || [];
+          const photosHtml = list.length > 0
+            ? `
+              <div class="p-3.5 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3.5">
+                ${list
+                  .map((photo) => `
+                    <div class="bg-slate-950/80 border border-slate-800 rounded-xl overflow-hidden flex flex-col">
+                      <div class="relative bg-slate-950 h-48 flex items-center justify-center overflow-hidden border-b border-slate-800">
+                        <img
+                          src="${photo.imageData}"
+                          alt="${escapeHtml(floorName)} 現場照片"
+                          data-action="open-photo-lightbox"
+                          data-photo-id="${escapeHtml(photo.id)}"
+                          class="w-full h-full object-cover hover:scale-105 transition duration-200 cursor-zoom-in"
+                        />
+                        <span class="absolute bottom-2 left-2 px-2 py-0.5 rounded-md bg-black/70 text-[10px] text-slate-200 tabular-nums backdrop-blur-sm">
+                          ${escapeHtml(formatDateTime(photo.createdAt))}
+                        </span>
+                        <button
+                          type="button"
+                          data-action="delete-site-photo"
+                          data-photo-id="${escapeHtml(photo.id)}"
+                          class="absolute top-2 right-2 px-2.5 py-1 rounded-lg bg-rose-600/85 hover:bg-rose-500 text-white text-xs font-medium shadow-md backdrop-blur-sm transition cursor-pointer"
+                        >
+                          刪除
+                        </button>
+                      </div>
+                      <div class="p-2.5 flex-1 flex flex-col">
+                        <label class="text-[10px] font-medium text-slate-400 mb-1">照片備註 / 說明</label>
+                        <textarea
+                          data-action="site-photo-caption"
+                          data-photo-id="${escapeHtml(photo.id)}"
+                          rows="2"
+                          placeholder="輸入現場狀況、施工位置或缺失說明..."
+                          class="w-full flex-1 bg-slate-900/90 focus:bg-slate-900 border border-slate-700/90 focus:border-sky-500 rounded-lg px-2.5 py-1.5 text-xs text-slate-100 placeholder-slate-500 resize-y focus:outline-none focus:ring-1 focus:ring-sky-500 transition"
+                        >${escapeHtml(photo.caption || "")}</textarea>
+                      </div>
+                    </div>
+                  `)
+                  .join("")}
+              </div>
+            `
+            : `<div class="px-4 py-3 text-xs text-slate-500">尚未上傳照片，點擊右上方「拍照上傳」或「選擇照片」新增紀錄</div>`;
+
+          return `
+            <section class="floor-card bg-slate-900/90 border border-slate-800 rounded-2xl shadow-lg overflow-hidden">
+              <div class="px-3.5 sm:px-4 py-2.5 bg-slate-800/50 border-b border-slate-800/80 flex flex-wrap items-center justify-between gap-2">
+                <div class="flex items-center gap-2.5">
+                  <span class="px-2.5 py-1 rounded-xl bg-gradient-to-br from-slate-700 to-slate-800 border border-slate-600/80 text-sm sm:text-base font-bold text-white min-w-[52px] text-center">
+                    ${escapeHtml(floorName)}
+                  </span>
+                  <span class="text-xs ${list.length > 0 ? "text-sky-300 font-semibold" : "text-slate-400"} tabular-nums">
+                    ${list.length} 張照片
+                  </span>
+                </div>
+
+                <div class="flex items-center gap-2">
+                  <button
+                    type="button"
+                    data-action="camera-site-photo"
+                    data-floor="${escapeHtml(floorName)}"
+                    class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-sky-600 hover:bg-sky-500 text-white text-xs font-medium shadow transition cursor-pointer"
+                  >
+                    <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                      <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 9a2 2 0 012-2h.93a2 2 0 001.664-.89l.812-1.22A2 2 0 0110.07 4h3.86a2 2 0 011.664.89l.812 1.22A2 2 0 0018.07 7H19a2 2 0 012 2v9a2 2 0 01-2 2H5a2 2 0 01-2-2V9z" />
+                      <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 13a3 3 0 11-6 0 3 3 0 016 0z" />
+                    </svg>
+                    <span>拍照上傳</span>
+                  </button>
+
+                  <button
+                    type="button"
+                    data-action="gallery-site-photo"
+                    data-floor="${escapeHtml(floorName)}"
+                    class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 text-xs font-medium transition cursor-pointer"
+                  >
+                    <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                      <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16l4.586-4.586a2 2 0 012.828 0L16 16m-2-2l1.586-1.586a2 2 0 012.828 0L20 14m-6-6h.01M6 20h12a2 2 0 002-2V6a2 2 0 00-2-2H6a2 2 0 00-2 2v12a2 2 0 002 2z" />
+                    </svg>
+                    <span>選擇照片</span>
+                  </button>
+                </div>
+              </div>
+              ${photosHtml}
+            </section>
+          `;
+        })
+        .join("");
+    }
+
     // =========================================================================
-    // 4. 事件互動：點擊工項、編輯時程、備註防抖同步、新增工項、平面圖檢視
+    // 4. 事件委派、彈出視窗與操作互動
     // =========================================================================
     function openModal(id) {
       const el = document.getElementById(id);
@@ -1559,12 +2051,14 @@
       state.floorFilter = e.target.value;
       renderOverallProgress();
       renderFloors();
+      renderSitePhotosPanel();
     });
 
     document.getElementById("btnToggleSort")?.addEventListener("click", () => {
       state.sortDesc = !state.sortDesc;
       renderFloorJumpSelect();
       renderFloors();
+      renderSitePhotosPanel();
     });
 
     document.getElementById("btnAddTask")?.addEventListener("click", () => {
@@ -1634,11 +2128,167 @@
       document.getElementById(id)?.addEventListener("click", () => closeModal("helpModal"))
     );
     document.getElementById("closeFloorPlanModal")?.addEventListener("click", () => closeModal("floorPlanModal"));
+    document.getElementById("closePhotoLightboxModal")?.addEventListener("click", () => closeModal("photoLightboxModal"));
 
-    ["addTaskModal", "editScheduleModal", "helpModal", "floorPlanModal"].forEach((modalId) => {
+    ["addTaskModal", "editScheduleModal", "helpModal", "floorPlanModal", "photoLightboxModal"].forEach((modalId) => {
       document.getElementById(modalId)?.addEventListener("click", (e) => {
         if (e.target.id === modalId) closeModal(modalId);
       });
+    });
+
+    // =========================================================================
+    // 4.5 現場照片事件互動：拍照／上傳、備註同步、兩段式刪除、放大與列印總覽
+    // =========================================================================
+    document.getElementById("btnPhotoModeManage")?.addEventListener("click", () => {
+      state.sitePhotoViewMode = "manage";
+      renderSitePhotosPanel();
+    });
+
+    document.getElementById("btnPhotoModeOverview")?.addEventListener("click", () => {
+      state.sitePhotoViewMode = "overview";
+      renderSitePhotosPanel();
+    });
+
+    document.getElementById("btnToggleOnlyWithPhotos")?.addEventListener("click", () => {
+      state.sitePhotoOnlyWithPhotos = !state.sitePhotoOnlyWithPhotos;
+      renderSitePhotosPanel();
+    });
+
+    document.getElementById("btnPrintSitePhotos")?.addEventListener("click", () => {
+      if (state.sitePhotos.length === 0) {
+        showToast("目前尚未上傳任何現場照片，無法列印", "warning");
+        return;
+      }
+      if (state.sitePhotoViewMode !== "overview") {
+        state.sitePhotoViewMode = "overview";
+        renderSitePhotosPanel();
+      }
+      setTimeout(() => {
+        window.print();
+      }, 150);
+    });
+
+    const sitePhotosContentEl = document.getElementById("sitePhotosContent");
+    sitePhotosContentEl?.addEventListener("click", async (e) => {
+      const target = e.target.closest("[data-action]");
+      if (!target) return;
+      const action = target.dataset.action;
+
+      if (action === "camera-site-photo") {
+        state.pendingUploadFloor = target.dataset.floor;
+        document.getElementById("sitePhotoCameraInput")?.click();
+      } else if (action === "gallery-site-photo") {
+        state.pendingUploadFloor = target.dataset.floor;
+        document.getElementById("sitePhotoGalleryInput")?.click();
+      } else if (action === "open-photo-lightbox") {
+        const photo = state.sitePhotos.find((p) => p.id === target.dataset.photoId);
+        if (!photo) return;
+        document.getElementById("lightboxTitle").textContent = `${photo.floor} 現場照片`;
+        document.getElementById("lightboxTime").textContent = formatDateTime(photo.createdAt);
+        document.getElementById("lightboxImage").src = photo.imageData;
+        document.getElementById("lightboxCaption").textContent = photo.caption || "（無文字備註）";
+        openModal("photoLightboxModal");
+      } else if (action === "delete-site-photo") {
+        const photoId = target.dataset.photoId;
+        if (!photoId) return;
+
+        if (target.dataset.confirming !== "1") {
+          target.dataset.confirming = "1";
+          target.textContent = "再按確認刪除";
+          target.classList.remove("bg-rose-600/85");
+          target.classList.add("bg-amber-500", "text-slate-950", "font-bold");
+          if (photoDeleteTimers.has(photoId)) clearTimeout(photoDeleteTimers.get(photoId));
+          photoDeleteTimers.set(
+            photoId,
+            setTimeout(() => {
+              photoDeleteTimers.delete(photoId);
+              if (target.isConnected) {
+                target.dataset.confirming = "0";
+                target.textContent = "刪除";
+                target.classList.add("bg-rose-600/85");
+                target.classList.remove("bg-amber-500", "text-slate-950", "font-bold");
+              }
+            }, 3000)
+          );
+          return;
+        }
+
+        if (photoDeleteTimers.has(photoId)) {
+          clearTimeout(photoDeleteTimers.get(photoId));
+          photoDeleteTimers.delete(photoId);
+        }
+        try {
+          await deleteSitePhotoDoc(photoId);
+          renderSitePhotosPanel();
+          showToast("已刪除現場照片", "info");
+        } catch (err) {
+          console.error("刪除現場照片失敗:", err);
+          showToast("刪除失敗，請稍後再試", "error");
+        }
+      }
+    });
+
+    sitePhotosContentEl?.addEventListener("input", (e) => {
+      const textarea = e.target.closest('textarea[data-action="site-photo-caption"]');
+      if (!textarea) return;
+      const photoId = textarea.dataset.photoId;
+      const val = textarea.value;
+      const item = state.sitePhotos.find((p) => p.id === photoId);
+      if (item) item.caption = val;
+
+      if (photoCaptionTimers.has(photoId)) clearTimeout(photoCaptionTimers.get(photoId));
+      photoCaptionTimers.set(
+        photoId,
+        setTimeout(() => {
+          photoCaptionTimers.delete(photoId);
+          updateSitePhotoCaption(photoId, val);
+        }, 500)
+      );
+    });
+
+    async function handleSitePhotosUpload(fileList) {
+      const floorName = state.pendingUploadFloor;
+      if (!floorName || !fileList || fileList.length === 0) return;
+
+      const files = Array.from(fileList);
+      showToast(`正在上傳 ${floorName} 共 ${files.length} 張照片...`, "info");
+
+      let successCount = 0;
+      for (const file of files) {
+        try {
+          const imageData = await compressImageFile(file, 1280, 0.74);
+          const photoObj = {
+            id: `ph_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`,
+            floor: floorName,
+            imageData,
+            caption: "",
+            createdAt: Date.now()
+          };
+          await saveSitePhotoDoc(photoObj);
+          successCount++;
+        } catch (err) {
+          console.error("照片處理失敗:", err);
+        }
+      }
+
+      renderSitePhotosPanel();
+      if (successCount > 0) {
+        showToast(`${floorName} 已成功上傳 ${successCount} 張照片並同步`, "success");
+      } else {
+        showToast("照片上傳失敗，請確認檔案格式", "error");
+      }
+    }
+
+    document.getElementById("sitePhotoCameraInput")?.addEventListener("change", async (e) => {
+      const files = e.target.files;
+      await handleSitePhotosUpload(files);
+      e.target.value = "";
+    });
+
+    document.getElementById("sitePhotoGalleryInput")?.addEventListener("change", async (e) => {
+      const files = e.target.files;
+      await handleSitePhotosUpload(files);
+      e.target.value = "";
     });
 
     // =========================================================================
