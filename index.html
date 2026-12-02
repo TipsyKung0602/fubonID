@@ -78,6 +78,56 @@
       touch-action: manipulation;
     }
 
+    /* 備註區塊響應式排版：
+       - 外螢幕 / 一般手機（寬度 < 560px，或觸控外螢幕橫拿高度 < 500px）：備註放工項下方
+       - 摺疊機內螢幕（寬度 >= 560px 且高度 >= 500px）與平板 / 電腦：備註放工項右側 */
+    .remark-layout {
+      display: flex;
+      flex-direction: column;
+      align-items: stretch;
+      gap: 0.625rem;
+    }
+    .remark-box {
+      width: 100%;
+      flex-shrink: 0;
+      display: flex;
+      flex-direction: column;
+    }
+    .remark-textarea {
+      min-height: 64px;
+      font-size: 16px;
+      line-height: 1.4;
+      resize: none;
+    }
+    @media (min-width: 560px) and (min-height: 500px), (min-width: 1024px) {
+      .remark-layout {
+        flex-direction: row;
+        gap: 0.75rem;
+      }
+      .remark-box {
+        width: 11.5rem;
+      }
+      .remark-textarea {
+        min-height: 76px;
+        font-size: 0.75rem;
+        line-height: 1.25;
+        resize: vertical;
+      }
+    }
+    @media (min-width: 1024px) {
+      .remark-box {
+        width: 13rem;
+      }
+    }
+    /* 觸控螢幕（含摺疊機內外螢幕）輸入維持 16px，避免 iOS 點擊輸入框自動縮放亂跳 */
+    @media (pointer: coarse) {
+      .remark-textarea {
+        font-size: 16px;
+        line-height: 1.4;
+        resize: none;
+      }
+    }
+
     /* 現場照片總覽專屬列印樣式 */
     @media print {
       @page {
@@ -1948,13 +1998,13 @@
                     </span>
                   </div>
 
-                  <!-- 一般手機(<640px)：備註放工項下方；摺疊機內螢幕/平板/電腦(>=640px)：備註放工項右側 -->
-                  <div class="flex-1 min-w-0 flex flex-col sm:flex-row items-stretch gap-2.5 sm:gap-3">
+                  <!-- 外螢幕/一般手機：備註放工項下方；摺疊機內螢幕/平板/電腦：備註放工項右側 -->
+                  <div class="flex-1 min-w-0 remark-layout">
                     <div class="flex-1 min-w-0 flex flex-wrap gap-2 content-start">
                       ${tasksHtml}
                     </div>
 
-                    <div class="w-full sm:w-44 lg:w-52 shrink-0 flex flex-col">
+                    <div class="remark-box">
                       <label class="text-[11px] sm:text-[10px] font-medium text-slate-400 mb-1 px-0.5">備註</label>
                       <textarea
                         data-action="remark-input"
@@ -1962,7 +2012,7 @@
                         data-zone="${escapeHtml(z.id)}"
                         placeholder="輸入備註..."
                         rows="2"
-                        class="flex-1 w-full min-h-[64px] sm:min-h-[76px] bg-slate-950/80 hover:bg-slate-950 focus:bg-slate-950 border border-slate-700/90 focus:border-emerald-500 rounded-xl px-3 py-2 sm:px-2.5 text-base sm:text-xs text-slate-100 placeholder-slate-500 resize-none sm:resize-y focus:outline-none focus:ring-1 focus:ring-emerald-500 transition"
+                        class="remark-textarea flex-1 w-full bg-slate-950/80 hover:bg-slate-950 focus:bg-slate-950 border border-slate-700/90 focus:border-emerald-500 rounded-xl px-3 py-2 sm:px-2.5 text-slate-100 placeholder-slate-500 focus:outline-none focus:ring-1 focus:ring-emerald-500 transition"
                       >${escapeHtml(zData.remark || "")}</textarea>
                     </div>
                   </div>
