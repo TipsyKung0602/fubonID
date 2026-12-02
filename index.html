@@ -610,7 +610,16 @@
       loadLocalBackup();
 
       try {
-        const rawConfig = typeof __firebase_config !== "undefined" ? __firebase_config : null;
+        // 已預先填入您的 Firebase 專案 (fubonid) 設定，上傳 GitHub Pages 後即可直接跨裝置即時同步
+        const rawConfig = typeof __firebase_config !== "undefined" ? __firebase_config : {
+          apiKey: "AIzaSyBtc-oF__C1fDaw3ns_BeCIB534TVf1L3Y",
+          authDomain: "fubonid.firebaseapp.com",
+          projectId: "fubonid",
+          storageBucket: "fubonid.firebasestorage.app",
+          messagingSenderId: "346379118283",
+          appId: "1:346379118283:web:5b75bd494b3730855d1d4e"
+        };
+
         if (!rawConfig) {
           state.useLocalFallback = true;
           setSyncBadge("local", "本機自動儲存");
@@ -667,7 +676,7 @@
           },
           (err) => {
             console.error("監聽 Meta 失敗:", err);
-            setSyncBadge("local", "本機模式（雲端離線）");
+            setSyncBadge("error", "雲端權限未開（請確認規則）");
             renderAll();
           }
         );
@@ -727,7 +736,7 @@
       } catch (err) {
         console.error("雲端初始化失敗，改用本機模式:", err);
         state.useLocalFallback = true;
-        setSyncBadge("local", "本機自動儲存");
+        setSyncBadge("error", "雲端連線失敗（請檢查匿名登入）");
         renderAll();
       }
     }
@@ -824,7 +833,7 @@
           const cls = active
             ? "bg-emerald-600 text-white border-emerald-500 shadow-md shadow-emerald-900/40"
             : "bg-slate-800/90 text-slate-300 border-slate-700 hover:bg-slate-700 hover:text-white";
-          return `<button type="button" data-zone-tab="${escapeHtml(tab.id)}" class="zone-tab-btn shrink-0 px-3 py-1.5 rounded-xl border text-xs sm:text-sm font-medium transition cursor-pointer">${escapeHtml(tab.label)}</button>`;
+          return `<button type="button" data-zone-tab="${escapeHtml(tab.id)}" class="zone-tab-btn shrink-0 px-3 py-1.5 rounded-xl border text-xs sm:text-sm font-medium transition cursor-pointer ${cls}">${escapeHtml(tab.label)}</button>`;
         })
         .join("");
 
