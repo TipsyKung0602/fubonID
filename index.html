@@ -58,9 +58,11 @@
       transform: scale(0.96);
     }
 
-    .floor-card {
-      content-visibility: auto;
-      contain-intrinsic-size: 0 290px;
+    /* 預定完成時間逾期且未完成：亮紅色發光字體 */
+    .overdue-glow {
+      color: #ff4d6d !important;
+      font-weight: 700 !important;
+      text-shadow: 0 0 8px rgba(255, 77, 109, 0.9), 0 0 14px rgba(244, 63, 94, 0.55);
     }
 
     .no-scrollbar::-webkit-scrollbar {
@@ -255,11 +257,11 @@
 
         <div class="flex items-center gap-2 flex-wrap">
           <div class="inline-flex bg-slate-950/80 border border-slate-700 rounded-xl p-1">
-            <button type="button" id="btnPhotoModeManage" class="px-3 py-1.5 rounded-lg text-xs sm:text-sm font-semibold transition cursor-pointer bg-sky-600 text-white">
-              樓層上傳管理
-            </button>
-            <button type="button" id="btnPhotoModeOverview" class="px-3 py-1.5 rounded-lg text-xs sm:text-sm font-semibold transition cursor-pointer text-slate-300 hover:text-white">
+            <button type="button" id="btnPhotoModeOverview" class="px-3 py-1.5 rounded-lg text-xs sm:text-sm font-semibold transition cursor-pointer bg-sky-600 text-white">
               各樓層總覽
+            </button>
+            <button type="button" id="btnPhotoModeManage" class="px-3 py-1.5 rounded-lg text-xs sm:text-sm font-semibold transition cursor-pointer text-slate-300 hover:text-white">
+              樓層上傳管理
             </button>
           </div>
 
@@ -542,6 +544,8 @@
 
     const HANDOVER_TASK_ID = "t_handover";
     const DEFAULT_FLOORS = Array.from({ length: 27 }, (_, i) => `${i + 1}F`);
+    // 固定儲存鍵值與雲端路徑（後續程式更新上傳請勿更動，以確保所有歷史資料完整繼承）
+    const SCHEMA_VERSION = 2;
     const LOCAL_STORAGE_KEY = "renovation_tracker_state_v2";
     const LOCAL_PLANS_KEY = "renovation_tracker_plans_v1";
     const LOCAL_SITE_PHOTOS_KEY = "renovation_tracker_site_photos_v1";
@@ -682,6 +686,7 @@
             const existingTask = existingZone?.tasks?.[t.id];
             tasksObj[t.id] = existingTask
               ? {
+                  ...existingTask,
                   completed: Boolean(existingTask.completed),
                   start: String(existingTask.start ?? ""),
                   end: String(existingTask.end ?? "")
@@ -689,16 +694,23 @@
               : { completed: false, start: "", end: "" };
           });
           zonesObj[z.id] = {
+            ...(existingZone || {}),
             tasks: tasksObj,
             remark: String(existingZone?.remark ?? "")
           };
         });
-        normalizedFloorsData[f] = { floor: f, zones: zonesObj };
+        normalizedFloorsData[f] = {
+          ...(existingFloor || {}),
+          floor: f,
+          zones: zonesObj
+        };
       });
 
       return {
         changed,
         meta: {
+          ...(metaObj || {}),
+          schemaVersion: SCHEMA_VERSION,
           floors,
           zones,
           floorPlanFlags,
@@ -710,6 +722,7 @@
 
     const state = {
       meta: {
+        schemaVersion: SCHEMA_VERSION,
         floors: [...DEFAULT_FLOORS],
         zones: JSON.parse(JSON.stringify(DEFAULT_ZONES)),
         floorPlanFlags: {},
@@ -718,7 +731,7 @@
       floorsData: buildDefaultFloorsData(DEFAULT_FLOORS, DEFAULT_ZONES),
       floorPlans: {},
       sitePhotos: [],
-      sitePhotoViewMode: "manage",
+      sitePhotoViewMode: "overview",
       sitePhotoOnlyWithPhotos: false,
       sitePhotosListenerStarted: false,
       sitePhotosLoading: false,
@@ -1218,11 +1231,15 @@
           async (docSnap) => {
             clearTimeout(connectTimeout);
             if (docSnap.exists()) {
+              const prevScrollY = window.scrollY;
               const norm = normalizeMetaAndData(docSnap.data(), state.floorsData);
               state.meta = norm.meta;
               state.floorsData = norm.floorsData;
               saveLocalCache();
               renderAll();
+              if (prevScrollY > 0) {
+                requestAnimationFrame(() => window.scrollTo(0, prevScrollY));
+              }
               if (norm.changed) {
                 try {
                   await fsMod.setDoc(getMetaDocRef(), state.meta);
@@ -1230,11 +1247,74 @@
                   console.warn("自動更新 Meta 失敗:", syncErr);
                 }
               }
-            } else {
+            } else if (!docSnap.metadata?.fromCache) {
               try {
                 await persistAllToCloud();
               } catch (initErr) {
                 console.warn("初始化雲端資料失敗:", initErr);
+              }
+            }
+
+            if (!state.cloudReady) {
+              state.cloudReady = true;
+              setSyncBadge("online", "雲端即時同步");
+            }
+          },
+          (err) => {
+            clearTimeout(connectTimeout);
+            console.error("Meta 監聽錯誤:", err);
+            state.cloudEnabled = false;
+            const msg = err?.code === "permission-denied" ? "雲端權限未開" : "雲端連線失敗";
+            setSyncBadge("error", msg);
+          }
+        );
+
+        fsMod.onSnapshot(
+          getFloorsColRef(),
+          (querySnap) => {
+            clearTimeout(connectTimeout);
+            if (!querySnap.empty) {
+              const changedFloors = [];
+              querySnap.docChanges().forEach((change) => {
+                if (change.type === "added" || change.type === "modified") {
+                  const fName = change.doc.id;
+                  const fData = change.doc.data();
+                  if (fData && fData.zones) {
+                    state.floorsData[fName] = fData;
+                    changedFloors.push(fName);
+                  }
+                }
+              });
+
+              if (changedFloors.length > 0) {
+                const norm = normalizeMetaAndData(state.meta, state.floorsData);
+                state.floorsData = norm.floorsData;
+                saveLocalCache();
+
+                const container = document.getElementById("floorsContainer");
+                const isFloorView = !container?.classList.contains("hidden");
+                const hasExistingCards = isFloorView && container.querySelector("[data-floor-card]");
+
+                if (hasExistingCards) {
+                  let needFullRender = false;
+                  changedFloors.forEach((fName) => {
+                    const updated = syncFloorCardInPlace(fName);
+                    if (!updated && (state.floorFilter === "ALL" || state.floorFilter === fName)) {
+                      needFullRender = true;
+                    }
+                  });
+                  if (needFullRender) {
+                    const prevScrollY = window.scrollY;
+                    renderFloors();
+                    if (prevScrollY > 0) {
+                      requestAnimationFrame(() => window.scrollTo(0, prevScrollY));
+                    }
+                  }
+                  renderOverallProgress();
+                } else {
+                  renderThreeWeekPanel();
+                  renderOverallProgress();
+                }
               }
             }
 
@@ -1371,6 +1451,21 @@
       return null;
     }
 
+    function isTaskOverdue(task, taskData, now = new Date()) {
+      if (!taskData || taskData.completed) return false;
+      const handover = isHandoverTask(task);
+      const targetStr = handover
+        ? String(taskData.start || taskData.end || "").trim()
+        : String(taskData.end || "").trim();
+      if (!targetStr) return false;
+
+      const dueDate = parseScheduleDate(targetStr, now);
+      if (!dueDate) return false;
+
+      const todayStart = new Date(now.getFullYear(), now.getMonth(), now.getDate(), 0, 0, 0, 0);
+      return dueDate < todayStart;
+    }
+
     function getThreeWeekRanges(now = new Date()) {
       const day = now.getDay();
       const diffToMon = day === 0 ? -6 : 1 - day;
@@ -1431,7 +1526,8 @@
                   taskName: t.name,
                   start: String(tData.start || "").trim(),
                   end: String(tData.end || "").trim(),
-                  completed: Boolean(tData.completed)
+                  completed: Boolean(tData.completed),
+                  overdue: isTaskOverdue(t, tData, now)
                 });
               }
             });
@@ -1486,7 +1582,7 @@
                           <span class="mx-1 text-slate-600">‧</span>
                           <span class="font-semibold">${escapeHtml(item.taskName)}</span>
                         </div>
-                        ${dateRangeText ? `<div class="text-[11px] text-slate-400 mt-0.5 tabular-nums">${escapeHtml(dateRangeText)}</div>` : ""}
+                        ${dateRangeText ? `<div class="text-[11px] mt-0.5 tabular-nums ${item.overdue ? "overdue-glow" : "text-slate-400"}">${escapeHtml(dateRangeText)}</div>` : ""}
                       </div>
                       ${item.completed
                         ? `<span class="px-1.5 py-0.5 rounded-md bg-emerald-500/20 text-[10px] text-emerald-300 font-semibold shrink-0">已完成</span>`
@@ -1661,6 +1757,7 @@
       const handover = isHandoverTask(task);
       const startText = String(taskData?.start ?? "").trim();
       const endText = String(taskData?.end ?? "").trim();
+      const overdue = isTaskOverdue(task, taskData);
 
       const btnClass = completed
         ? "bg-emerald-500 text-slate-950 border-emerald-300 shadow-glow-emerald font-bold"
@@ -1675,13 +1772,19 @@
       let scheduleHtml = "";
       if (handover) {
         const displayVal = startText || endText;
+        const valCls = overdue
+          ? "overdue-glow"
+          : (displayVal ? "text-slate-200 font-medium" : "text-slate-600");
         scheduleHtml = `
           <div class="flex items-center justify-between gap-1">
             <span class="text-cyan-400/90 shrink-0">移交時程</span>
-            <span class="truncate text-right ${displayVal ? "text-slate-200 font-medium" : "text-slate-600"}">${escapeHtml(displayVal)}</span>
+            <span class="truncate text-right ${valCls}">${escapeHtml(displayVal)}</span>
           </div>
         `;
       } else {
+        const endValCls = overdue
+          ? "overdue-glow"
+          : (endText ? "text-slate-200" : "text-slate-600");
         scheduleHtml = `
           <div class="flex items-center justify-between gap-1">
             <span class="text-slate-400 shrink-0">預定開始</span>
@@ -1689,7 +1792,7 @@
           </div>
           <div class="flex items-center justify-between gap-1 mt-0.5">
             <span class="text-slate-400 shrink-0">預定完成</span>
-            <span class="truncate text-right ${endText ? "text-slate-200" : "text-slate-600"}">${escapeHtml(endText)}</span>
+            <span class="truncate text-right ${endValCls}">${escapeHtml(endText)}</span>
           </div>
         `;
       }
@@ -1840,6 +1943,7 @@
       const taskData = state.floorsData[floorName]?.zones?.[zoneId]?.tasks?.[taskId];
       if (!task || !taskData) return;
 
+      const prevScrollY = window.scrollY;
       const cardEl = document.querySelector(`[data-task-card="${CSS.escape(`${floorName}|${zoneId}|${taskId}`)}"]`);
       if (cardEl) {
         const temp = document.createElement("div");
@@ -1858,6 +1962,52 @@
 
       renderThreeWeekPanel();
       renderOverallProgress();
+
+      if (Math.abs(window.scrollY - prevScrollY) > 1) {
+        window.scrollTo(0, prevScrollY);
+      }
+    }
+
+    function syncFloorCardInPlace(floorName) {
+      const floorCard = document.querySelector(`[data-floor-card="${CSS.escape(floorName)}"]`);
+      if (!floorCard) return false;
+
+      const prevScrollY = window.scrollY;
+      const visibleZones = getVisibleZones();
+      const fData = state.floorsData[floorName];
+
+      visibleZones.forEach((z) => {
+        const zData = fData?.zones?.[z.id];
+        z.tasks.forEach((t) => {
+          const cardEl = floorCard.querySelector(`[data-task-card="${CSS.escape(`${floorName}|${z.id}|${t.id}`)}"]`);
+          if (cardEl) {
+            const temp = document.createElement("div");
+            temp.innerHTML = buildTaskCardHtml(floorName, z.id, t, zData?.tasks?.[t.id]);
+            cardEl.replaceWith(temp.firstElementChild);
+          }
+        });
+
+        const remarkEl = floorCard.querySelector(`textarea[data-action="remark-input"][data-zone="${CSS.escape(z.id)}"]`);
+        if (remarkEl && document.activeElement !== remarkEl) {
+          const nextRemark = String(zData?.remark ?? "");
+          if (remarkEl.value !== nextRemark) {
+            remarkEl.value = nextRemark;
+          }
+        }
+      });
+
+      const stat = calcFloorProgress(floorName, visibleZones);
+      const bar = floorCard.querySelector(`[data-floor-bar="${CSS.escape(floorName)}"]`);
+      const pct = floorCard.querySelector(`[data-floor-pct="${CSS.escape(floorName)}"]`);
+      const cnt = floorCard.querySelector(`[data-floor-count="${CSS.escape(floorName)}"]`);
+      if (bar) bar.style.width = `${stat.pct}%`;
+      if (pct) pct.textContent = `${stat.pct}%`;
+      if (cnt) cnt.textContent = `已完成 ${stat.done} / ${stat.total} 項`;
+
+      if (Math.abs(window.scrollY - prevScrollY) > 1) {
+        window.scrollTo(0, prevScrollY);
+      }
+      return true;
     }
 
     function renderSitePhotosPanel() {
