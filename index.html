@@ -229,7 +229,17 @@
           <span class="w-2.5 h-2.5 rounded-full bg-amber-400"></span>
           <h2 class="text-sm sm:text-base font-bold text-white tracking-wide">三周進度總覽（上周 ‧ 本周 ‧ 下周）</h2>
         </div>
-        <span class="text-xs text-slate-400">點擊任一工項可直接跳至該區域與樓層</span>
+        <div class="flex items-center gap-2.5 flex-wrap">
+          <button
+            type="button"
+            id="btnThreeWeekOnlyIncomplete"
+            class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 text-xs font-medium transition cursor-pointer"
+          >
+            <span id="threeWeekOnlyIncompleteDot" class="w-2 h-2 rounded-full bg-slate-500"></span>
+            <span>只顯示未完成</span>
+          </button>
+          <span class="text-xs text-slate-400">點擊任一工項可直接跳至該區域與樓層</span>
+        </div>
       </div>
       <div id="threeWeekGrid" class="p-3 sm:p-4 grid grid-cols-1 md:grid-cols-3 gap-3 sm:gap-4">
         <!-- 由 JS 動態產生上周、本周、下周卡片 -->
@@ -288,7 +298,7 @@
       </div>
     </section>
 
-    <!-- 最後一個分頁：時程修改歷程記錄 -->
+    <!-- 最後一個分頁：全系統更動歷程記錄 -->
     <section id="historyLogPanel" class="hidden space-y-4">
       <div class="bg-slate-900/90 border border-slate-800 rounded-2xl p-3.5 sm:p-4 shadow-lg flex flex-wrap items-center justify-between gap-3">
         <div class="flex items-center gap-2.5">
@@ -299,10 +309,10 @@
           </span>
           <div>
             <div class="flex items-center gap-2 flex-wrap">
-              <h2 class="text-sm sm:text-base font-bold text-white">工項時程修改歷程記錄</h2>
+              <h2 class="text-sm sm:text-base font-bold text-white">全系統更動歷程記錄</h2>
               <span id="historyTotalBadge" class="px-2 py-0.5 text-xs font-semibold rounded-full bg-violet-500/15 text-violet-300 border border-violet-500/30 tabular-nums">共 0 筆</span>
             </div>
-            <p class="text-xs text-slate-400 mt-0.5">自動記錄每次修改工項時程的時間點，以及原先內容與修改後的對照</p>
+            <p class="text-xs text-slate-400 mt-0.5">自動記錄所有更動（含操作者 IP、時間、按完成鈕、上傳照片、時程與備註修改等）</p>
           </div>
         </div>
 
@@ -310,8 +320,8 @@
           <input
             type="text"
             id="historySearchInput"
-            placeholder="搜尋樓層、區域或工項..."
-            class="w-full sm:w-56 bg-slate-950/80 border border-slate-700 rounded-xl px-3 py-1.5 text-xs sm:text-sm text-slate-100 placeholder-slate-500 focus:outline-none focus:ring-2 focus:ring-violet-500"
+            placeholder="搜尋 IP、樓層、工項或動作..."
+            class="w-full sm:w-64 bg-slate-950/80 border border-slate-700 rounded-xl px-3 py-1.5 text-xs sm:text-sm text-slate-100 placeholder-slate-500 focus:outline-none focus:ring-2 focus:ring-violet-500"
           />
         </div>
       </div>
@@ -740,6 +750,8 @@
       historyListenerStarted: false,
       historyLoading: false,
       historySearchText: "",
+      clientIp: "",
+      threeWeekOnlyIncomplete: false,
       activeZoneFilter: "THREE_WEEK",
       floorFilter: "ALL",
       sortDesc: false,
@@ -755,8 +767,45 @@
     let appId = "fubon-renovation-v1";
     let deleteConfirmTimer = null;
     const remarkTimers = new Map();
+    const remarkInitialValues = new Map();
     const photoCaptionTimers = new Map();
+    const photoCaptionInitialValues = new Map();
     const photoDeleteTimers = new Map();
+    let clientIpPromise = null;
+
+    function fetchClientIp() {
+      if (state.clientIp) return Promise.resolve(state.clientIp);
+      if (clientIpPromise) return clientIpPromise;
+
+      clientIpPromise = (async () => {
+        const endpoints = [
+          { url: "https://api.ipify.org?format=json", pick: (d) => d?.ip },
+          { url: "https://api64.ipify.org?format=json", pick: (d) => d?.ip },
+          { url: "https://api.seeip.org/jsonip", pick: (d) => d?.ip }
+        ];
+        for (const ep of endpoints) {
+          try {
+            const controller = new AbortController();
+            const timer = setTimeout(() => controller.abort(), 4000);
+            const res = await fetch(ep.url, { signal: controller.signal });
+            clearTimeout(timer);
+            if (res.ok) {
+              const data = await res.json();
+              const ip = ep.pick(data);
+              if (ip) {
+                state.clientIp = String(ip).trim();
+                return state.clientIp;
+              }
+            }
+          } catch {
+            // 嘗試下一個 IP 查詢來源
+          }
+        }
+        return "未知IP";
+      })();
+
+      return clientIpPromise;
+    }
 
     // =========================================================================
     // 2. 通知、本機快取與 Firebase 背景非同步連線
@@ -958,9 +1007,14 @@
     }
 
     async function addHistoryLog(entry) {
+      let ip = state.clientIp;
+      if (!ip) {
+        ip = await fetchClientIp();
+      }
       const logObj = {
         id: `his_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`,
         timestamp: Date.now(),
+        ip: ip || "未知IP",
         ...entry
       };
       state.historyLogs = [logObj, ...state.historyLogs.filter((x) => x.id !== logObj.id)];
@@ -1183,6 +1237,7 @@
     function initCloudSync() {
       loadLocalCache();
       renderAll();
+      fetchClientIp();
 
       setTimeout(() => {
         connectFirebaseInBackground();
@@ -1382,23 +1437,48 @@
     // =========================================================================
     // 3. 畫面渲染：三周進度看板、現場照片分頁、歷程記錄分頁、分頁切換與各樓層卡片
     // =========================================================================
+    function toHalfWidth(str) {
+      return String(str || "").replace(/[\uFF01-\uFF5E]/g, (ch) =>
+        String.fromCharCode(ch.charCodeAt(0) - 0xFEE0)
+      );
+    }
+
     function getFloorRank(f) {
-      const s = String(f || "").trim().toUpperCase();
-      const b = s.match(/^B(\d+)$/);
-      if (b) return -parseInt(b[1], 10);
-      const n = s.match(/^(\d+)F$/);
-      if (n) return parseInt(n[1], 10);
-      if (/^R/.test(s)) return 999;
+      const s = toHalfWidth(f).trim().toUpperCase().replace(/\s+/g, "");
+      if (!s) return 9999;
+
+      // 地下室：B3(-3) < B2(-2) < B1(-1)
+      const bMatch = s.match(/^(?:B|地下)0*(\d+)/);
+      if (bMatch) return -parseInt(bMatch[1], 10);
+
+      // 屋突 / 頂樓：RF / R1F / 頂樓
+      if (/^(?:R|屋|頂)/.test(s)) {
+        const rNum = s.match(/(\d+)/);
+        return 1000 + (rNum ? parseInt(rNum[1], 10) : 0);
+      }
+
+      // 一般樓層：1F / 01F / 1樓 / 1 / 1F(大廳) / F1 / FL1
+      const fMatch = s.match(/^(?:FL?|第)?0*(\d+)(?:F|FL|樓|$|[^\d])/);
+      if (fMatch) return parseInt(fMatch[1], 10);
+
+      // 備援：擷取字串中第一個數字
+      const anyNum = s.match(/(\d+)/);
+      if (anyNum) return parseInt(anyNum[1], 10);
+
       return 500;
     }
 
     function getAscendingFloors() {
-      return [...state.meta.floors].sort((a, b) => getFloorRank(a) - getFloorRank(b));
+      return [...state.meta.floors].sort((a, b) => {
+        const diff = getFloorRank(a) - getFloorRank(b);
+        if (diff !== 0) return diff;
+        return toHalfWidth(a).localeCompare(toHalfWidth(b), "zh-TW", { numeric: true });
+      });
     }
 
     function getSortedFloors() {
       const list = getAscendingFloors();
-      return state.sortDesc ? list.reverse() : list;
+      return state.sortDesc ? [...list].reverse() : list;
     }
 
     function getVisibleZones() {
@@ -1547,6 +1627,18 @@
       panel.classList.toggle("hidden", !isThreeWeekTab);
       if (!isThreeWeekTab) return;
 
+      const filterBtn = document.getElementById("btnThreeWeekOnlyIncomplete");
+      const filterDot = document.getElementById("threeWeekOnlyIncompleteDot");
+      if (filterBtn && filterDot) {
+        const active = state.threeWeekOnlyIncomplete;
+        filterBtn.className = `inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl border text-xs font-semibold transition cursor-pointer ${
+          active
+            ? "bg-amber-500/20 hover:bg-amber-500/30 text-amber-200 border-amber-400/60 shadow-sm shadow-amber-900/30"
+            : "bg-slate-800 hover:bg-slate-700 text-slate-200 border-slate-700"
+        }`;
+        filterDot.className = `w-2 h-2 rounded-full ${active ? "bg-amber-400" : "bg-slate-500"}`;
+      }
+
       const { ranges, buckets } = getThreeWeekScheduleItems("ALL");
       const cols = [
         { key: "last", title: "上周", accent: "border-slate-700/90 bg-slate-950/60", badge: "bg-slate-800 text-slate-200" },
@@ -1556,8 +1648,16 @@
 
       grid.innerHTML = cols
         .map((col) => {
-          const items = buckets[col.key];
+          const allItems = buckets[col.key];
+          const items = state.threeWeekOnlyIncomplete
+            ? allItems.filter((item) => !item.completed)
+            : allItems;
           const rangeText = ranges[col.key].label;
+          const countLabel = state.threeWeekOnlyIncomplete
+            ? `未完成 ${items.length} 項`
+            : `${items.length} 項`;
+          const emptyLabel = state.threeWeekOnlyIncomplete ? "無未完成工項" : "無排程工項";
+
           const itemsHtml = items.length > 0
             ? items
                 .map((item) => {
@@ -1591,7 +1691,7 @@
                   `;
                 })
                 .join("")
-            : `<div class="text-xs text-slate-500 py-8 text-center">無排程工項</div>`;
+            : `<div class="text-xs text-slate-500 py-8 text-center">${emptyLabel}</div>`;
 
           return `
             <div class="rounded-xl border p-3 flex flex-col ${col.accent}">
@@ -1600,7 +1700,7 @@
                   <span class="px-2.5 py-0.5 rounded-lg text-xs sm:text-sm font-bold ${col.badge}">${col.title}</span>
                   <span class="text-xs text-slate-400 tabular-nums">${escapeHtml(rangeText)}</span>
                 </div>
-                <span class="text-xs font-medium text-slate-400 tabular-nums">${items.length} 項</span>
+                <span class="text-xs font-medium text-slate-400 tabular-nums">${countLabel}</span>
               </div>
               <div class="space-y-2">
                 ${itemsHtml}
@@ -2254,9 +2354,23 @@
       const totalBadge = document.getElementById("historyTotalBadge");
       const kw = state.historySearchText.trim().toLowerCase();
 
+      const actionLabelMap = {
+        toggle_task: (it) => (it.completed ? "標記完成" : "取消完成"),
+        schedule_edit: () => "時程修改",
+        remark_edit: () => "備註修改",
+        add_task: () => "新增工項",
+        site_photo_upload: () => "上傳照片",
+        site_photo_caption: () => "照片備註",
+        site_photo_delete: () => "刪除照片",
+        floor_plan_upload: () => "上傳平面圖",
+        floor_plan_delete: () => "移除平面圖",
+        excel_import: () => "Excel 匯入"
+      };
+
       const filtered = state.historyLogs.filter((item) => {
         if (!kw) return true;
-        const hay = `${item.floor || ""} ${item.zoneName || ""} ${item.taskName || ""} ${item.oldStart || ""} ${item.oldEnd || ""} ${item.newStart || ""} ${item.newEnd || ""} ${item.summary || ""}`.toLowerCase();
+        const actionTxt = actionLabelMap[item.actionType]?.(item) || "";
+        const hay = `${item.ip || ""} ${actionTxt} ${item.floor || ""} ${item.zoneName || ""} ${item.taskName || ""} ${item.oldStart || ""} ${item.oldEnd || ""} ${item.newStart || ""} ${item.newEnd || ""} ${item.oldValue || ""} ${item.newValue || ""} ${item.fileName || ""} ${item.summary || ""}`.toLowerCase();
         return hay.includes(kw);
       });
 
@@ -2277,8 +2391,8 @@
       if (filtered.length === 0) {
         content.innerHTML = `
           <div class="bg-slate-900/90 border border-slate-800 rounded-2xl py-14 px-4 text-center">
-            <p class="text-slate-300 text-sm font-semibold">${kw ? "找不到符合搜尋條件的歷程記錄" : "目前尚無時程修改歷程記錄"}</p>
-            <p class="text-slate-400 text-xs mt-1">當有人修改任何樓層工項的預定開始、預定完成或移交時程時，系統會自動記錄於此</p>
+            <p class="text-slate-300 text-sm font-semibold">${kw ? "找不到符合搜尋條件的歷程記錄" : "目前尚無系統更動歷程記錄"}</p>
+            <p class="text-slate-400 text-xs mt-1">當有人點擊完成鈕、上傳照片、修改時程或備註時，系統會自動記錄操作者 IP 與時間於此</p>
           </div>
         `;
         return;
@@ -2289,6 +2403,130 @@
       content.innerHTML = filtered
         .map((item) => {
           const timeStr = formatDateTime(item.timestamp);
+          const ipBadge = `
+            <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-slate-800/90 border border-slate-700 text-[11px] text-slate-300 font-mono tabular-nums" title="操作者 IP">
+              <span class="text-slate-500">IP</span>${escapeHtml(item.ip || "未記錄")}
+            </span>
+          `;
+          const metaRight = `
+            <div class="flex items-center gap-2 flex-wrap shrink-0">
+              ${ipBadge}
+              <span class="text-xs text-slate-400 tabular-nums">${escapeHtml(timeStr)}</span>
+            </div>
+          `;
+
+          if (item.actionType === "toggle_task") {
+            const done = Boolean(item.completed);
+            const badgeCls = done
+              ? "bg-emerald-500/20 text-emerald-300 border-emerald-500/40"
+              : "bg-amber-500/20 text-amber-300 border-amber-500/40";
+            return `
+              <div class="bg-slate-900/90 border border-slate-800 rounded-2xl p-3.5 sm:p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
+                <div class="flex items-center gap-1.5 flex-wrap">
+                  <span class="px-2 py-0.5 rounded-md border text-xs font-semibold ${badgeCls}">${done ? "按完成鈕（已完成）" : "取消完成（未完成）"}</span>
+                  <span class="px-2 py-0.5 rounded-lg bg-slate-800 border border-slate-700 text-xs font-bold text-white">${escapeHtml(item.floor || "")}</span>
+                  <span class="text-xs text-slate-400">${escapeHtml(item.zoneName || "")}</span>
+                  <span class="text-slate-600">‧</span>
+                  <span class="text-xs sm:text-sm font-bold text-slate-100">${escapeHtml(item.taskName || "")}</span>
+                </div>
+                ${metaRight}
+              </div>
+            `;
+          }
+
+          if (item.actionType === "site_photo_upload") {
+            return `
+              <div class="bg-slate-900/90 border border-slate-800 rounded-2xl p-3.5 sm:p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
+                <div class="flex items-center gap-2 flex-wrap">
+                  <span class="px-2 py-0.5 rounded-md bg-sky-500/20 text-sky-300 border border-sky-500/40 text-xs font-semibold">上傳現場照片</span>
+                  <span class="px-2 py-0.5 rounded-lg bg-slate-800 border border-slate-700 text-xs font-bold text-white">${escapeHtml(item.floor || "")}</span>
+                  <span class="text-xs sm:text-sm text-slate-200">上傳了 <strong class="text-sky-300">${Number(item.count || 1)}</strong> 張現場照片</span>
+                </div>
+                ${metaRight}
+              </div>
+            `;
+          }
+
+          if (item.actionType === "site_photo_delete") {
+            return `
+              <div class="bg-slate-900/90 border border-slate-800 rounded-2xl p-3.5 sm:p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
+                <div class="flex items-center gap-2 flex-wrap">
+                  <span class="px-2 py-0.5 rounded-md bg-rose-500/20 text-rose-300 border border-rose-500/40 text-xs font-semibold">刪除現場照片</span>
+                  <span class="px-2 py-0.5 rounded-lg bg-slate-800 border border-slate-700 text-xs font-bold text-white">${escapeHtml(item.floor || "")}</span>
+                  <span class="text-xs text-slate-300">${item.summary ? `原備註：${escapeHtml(item.summary)}` : "已移除 1 張現場照片"}</span>
+                </div>
+                ${metaRight}
+              </div>
+            `;
+          }
+
+          if (item.actionType === "site_photo_caption") {
+            return `
+              <div class="bg-slate-900/90 border border-slate-800 rounded-2xl p-3.5 sm:p-4 flex flex-col gap-2">
+                <div class="flex flex-wrap items-center justify-between gap-2 pb-2 border-b border-slate-800/80">
+                  <div class="flex items-center gap-2 flex-wrap">
+                    <span class="px-2 py-0.5 rounded-md bg-sky-500/20 text-sky-300 border border-sky-500/40 text-xs font-semibold">修改照片備註</span>
+                    <span class="px-2 py-0.5 rounded-lg bg-slate-800 border border-slate-700 text-xs font-bold text-white">${escapeHtml(item.floor || "")}</span>
+                  </div>
+                  ${metaRight}
+                </div>
+                <div class="flex flex-wrap items-center gap-1.5 text-xs">
+                  <span class="px-2 py-0.5 rounded-md bg-slate-800 text-slate-300 line-through decoration-slate-500/70">${fmtVal(item.oldValue)}</span>
+                  <span class="text-sky-400 font-bold">→</span>
+                  <span class="px-2 py-0.5 rounded-md bg-sky-500/20 text-sky-200 border border-sky-500/40 font-semibold">${fmtVal(item.newValue)}</span>
+                </div>
+              </div>
+            `;
+          }
+
+          if (item.actionType === "remark_edit") {
+            return `
+              <div class="bg-slate-900/90 border border-slate-800 rounded-2xl p-3.5 sm:p-4 flex flex-col gap-2">
+                <div class="flex flex-wrap items-center justify-between gap-2 pb-2 border-b border-slate-800/80">
+                  <div class="flex items-center gap-1.5 flex-wrap">
+                    <span class="px-2 py-0.5 rounded-md bg-teal-500/20 text-teal-300 border border-teal-500/40 text-xs font-semibold">修改區域備註</span>
+                    <span class="px-2 py-0.5 rounded-lg bg-slate-800 border border-slate-700 text-xs font-bold text-white">${escapeHtml(item.floor || "")}</span>
+                    <span class="text-xs text-slate-400">${escapeHtml(item.zoneName || "")}</span>
+                  </div>
+                  ${metaRight}
+                </div>
+                <div class="flex flex-wrap items-center gap-1.5 text-xs">
+                  <span class="px-2 py-0.5 rounded-md bg-slate-800 text-slate-300 line-through decoration-slate-500/70">${fmtVal(item.oldValue)}</span>
+                  <span class="text-teal-400 font-bold">→</span>
+                  <span class="px-2 py-0.5 rounded-md bg-teal-500/20 text-teal-200 border border-teal-500/40 font-semibold">${fmtVal(item.newValue)}</span>
+                </div>
+              </div>
+            `;
+          }
+
+          if (item.actionType === "add_task") {
+            return `
+              <div class="bg-slate-900/90 border border-slate-800 rounded-2xl p-3.5 sm:p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
+                <div class="flex items-center gap-2 flex-wrap">
+                  <span class="px-2 py-0.5 rounded-md bg-indigo-500/20 text-indigo-300 border border-indigo-500/40 text-xs font-semibold">新增工項</span>
+                  <span class="text-xs text-slate-400">${escapeHtml(item.zoneName || "")}</span>
+                  <span class="text-slate-600">‧</span>
+                  <span class="text-xs sm:text-sm font-bold text-white">${escapeHtml(item.taskName || "")}</span>
+                  ${item.summary ? `<span class="text-xs text-slate-400">(${escapeHtml(item.summary)})</span>` : ""}
+                </div>
+                ${metaRight}
+              </div>
+            `;
+          }
+
+          if (item.actionType === "floor_plan_upload" || item.actionType === "floor_plan_delete") {
+            const isUpload = item.actionType === "floor_plan_upload";
+            return `
+              <div class="bg-slate-900/90 border border-slate-800 rounded-2xl p-3.5 sm:p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
+                <div class="flex items-center gap-2 flex-wrap">
+                  <span class="px-2 py-0.5 rounded-md border text-xs font-semibold ${isUpload ? "bg-cyan-500/20 text-cyan-300 border-cyan-500/40" : "bg-rose-500/20 text-rose-300 border-rose-500/40"}">${isUpload ? "上傳平面圖" : "移除平面圖"}</span>
+                  <span class="px-2 py-0.5 rounded-lg bg-slate-800 border border-slate-700 text-xs font-bold text-white">${escapeHtml(item.floor || "")}</span>
+                  ${item.fileName ? `<span class="text-xs text-slate-300">${escapeHtml(item.fileName)}</span>` : ""}
+                </div>
+                ${metaRight}
+              </div>
+            `;
+          }
 
           if (item.actionType === "excel_import") {
             return `
@@ -2300,7 +2538,7 @@
                   </div>
                   <p class="text-xs text-slate-300">${escapeHtml(item.summary || "已更新進度表資料")}</p>
                 </div>
-                <span class="text-xs text-slate-400 tabular-nums shrink-0">${escapeHtml(timeStr)}</span>
+                ${metaRight}
               </div>
             `;
           }
@@ -2342,12 +2580,13 @@
             <div class="bg-slate-900/90 border border-slate-800 rounded-2xl p-3.5 sm:p-4 flex flex-col gap-2">
               <div class="flex flex-wrap items-center justify-between gap-2 pb-2 border-b border-slate-800/80">
                 <div class="flex items-center gap-1.5 flex-wrap">
+                  <span class="px-2 py-0.5 rounded-md bg-violet-500/20 text-violet-300 border border-violet-500/40 text-xs font-semibold">時程修改</span>
                   <span class="px-2 py-0.5 rounded-lg bg-slate-800 border border-slate-700 text-xs font-bold text-white">${escapeHtml(item.floor || "")}</span>
                   <span class="text-xs text-slate-400">${escapeHtml(item.zoneName || "")}</span>
                   <span class="text-slate-600">‧</span>
                   <span class="text-xs sm:text-sm font-bold text-emerald-300">${escapeHtml(item.taskName || "")}</span>
                 </div>
-                <span class="text-xs text-slate-400 tabular-nums">${escapeHtml(timeStr)}</span>
+                ${metaRight}
               </div>
               <div class="space-y-1.5">
                 ${diffLines.join("")}
@@ -2383,12 +2622,23 @@
 
       if (action === "toggle-task") {
         const { floor, zone, task } = btn.dataset;
+        const zoneObj = state.meta.zones.find((z) => z.id === zone);
+        const taskMeta = zoneObj?.tasks.find((t) => t.id === task);
         const taskObj = state.floorsData[floor]?.zones?.[zone]?.tasks?.[task];
         if (!taskObj) return;
 
         taskObj.completed = !taskObj.completed;
         updateSingleTaskUI(floor, zone, task);
         await persistTaskField(floor, zone, task, { completed: taskObj.completed });
+        await addHistoryLog({
+          actionType: "toggle_task",
+          floor,
+          zoneId: zone,
+          zoneName: zoneObj?.name || "",
+          taskId: task,
+          taskName: taskMeta?.name || "",
+          completed: taskObj.completed
+        });
       } else if (action === "edit-schedule") {
         const { floor, zone, task } = btn.dataset;
         const zoneObj = state.meta.zones.find((z) => z.id === zone);
@@ -2432,16 +2682,33 @@
       const { floor, zone } = textarea.dataset;
       const val = textarea.value;
       if (!state.floorsData[floor]?.zones?.[zone]) return;
-      state.floorsData[floor].zones[zone].remark = val;
 
       const timerKey = `${floor}|${zone}`;
+      if (!remarkInitialValues.has(timerKey)) {
+        remarkInitialValues.set(timerKey, String(state.floorsData[floor].zones[zone].remark ?? ""));
+      }
+      state.floorsData[floor].zones[zone].remark = val;
+
       if (remarkTimers.has(timerKey)) clearTimeout(remarkTimers.get(timerKey));
       remarkTimers.set(
         timerKey,
-        setTimeout(() => {
+        setTimeout(async () => {
           remarkTimers.delete(timerKey);
-          persistRemarkField(floor, zone, val);
-        }, 500)
+          const oldVal = remarkInitialValues.get(timerKey) ?? "";
+          remarkInitialValues.delete(timerKey);
+          await persistRemarkField(floor, zone, val);
+          if (oldVal.trim() !== val.trim()) {
+            const zoneObj = state.meta.zones.find((z) => z.id === zone);
+            await addHistoryLog({
+              actionType: "remark_edit",
+              floor,
+              zoneId: zone,
+              zoneName: zoneObj?.name || "",
+              oldValue: oldVal,
+              newValue: val
+            });
+          }
+        }, 700)
       );
     });
 
@@ -2502,11 +2769,18 @@
       renderFloorJumpSelect();
       renderFloors();
       renderSitePhotosPanel();
+      window.scrollTo({ top: 0, behavior: "smooth" });
+      showToast(state.sortDesc ? "已切換為 27樓到1樓 排序" : "已切換為 1F到27樓 排序", "info");
     });
 
     document.getElementById("historySearchInput")?.addEventListener("input", (e) => {
       state.historySearchText = e.target.value || "";
       renderHistoryLogPanel();
+    });
+
+    document.getElementById("btnThreeWeekOnlyIncomplete")?.addEventListener("click", () => {
+      state.threeWeekOnlyIncomplete = !state.threeWeekOnlyIncomplete;
+      renderThreeWeekPanel();
     });
 
     document.getElementById("btnAddTask")?.addEventListener("click", () => {
@@ -2558,6 +2832,13 @@
 
       try {
         await persistAllToCloud();
+        await addHistoryLog({
+          actionType: "add_task",
+          zoneId,
+          zoneName: zone.name,
+          taskName,
+          summary: startFmt || endFmt ? `${startFmt || "空白"} ~ ${endFmt || "空白"}` : ""
+        });
         showToast(`已於「${zone.name}」新增工項「${taskName}」`, "success");
       } catch (err) {
         console.error(err);
@@ -2665,9 +2946,15 @@
           clearTimeout(photoDeleteTimers.get(photoId));
           photoDeleteTimers.delete(photoId);
         }
+        const deletedPhoto = state.sitePhotos.find((p) => p.id === photoId);
         try {
           await deleteSitePhotoDoc(photoId);
           renderSitePhotosPanel();
+          await addHistoryLog({
+            actionType: "site_photo_delete",
+            floor: deletedPhoto?.floor || "",
+            summary: deletedPhoto?.caption || ""
+          });
           showToast("已刪除現場照片", "info");
         } catch (err) {
           console.error("刪除現場照片失敗:", err);
@@ -2682,15 +2969,28 @@
       const photoId = textarea.dataset.photoId;
       const val = textarea.value;
       const item = state.sitePhotos.find((p) => p.id === photoId);
+      if (!photoCaptionInitialValues.has(photoId)) {
+        photoCaptionInitialValues.set(photoId, String(item?.caption ?? ""));
+      }
       if (item) item.caption = val;
 
       if (photoCaptionTimers.has(photoId)) clearTimeout(photoCaptionTimers.get(photoId));
       photoCaptionTimers.set(
         photoId,
-        setTimeout(() => {
+        setTimeout(async () => {
           photoCaptionTimers.delete(photoId);
-          updateSitePhotoCaption(photoId, val);
-        }, 500)
+          const oldVal = photoCaptionInitialValues.get(photoId) ?? "";
+          photoCaptionInitialValues.delete(photoId);
+          await updateSitePhotoCaption(photoId, val);
+          if (oldVal.trim() !== val.trim()) {
+            await addHistoryLog({
+              actionType: "site_photo_caption",
+              floor: item?.floor || "",
+              oldValue: oldVal,
+              newValue: val
+            });
+          }
+        }, 700)
       );
     });
 
@@ -2721,6 +3021,11 @@
 
       renderSitePhotosPanel();
       if (successCount > 0) {
+        await addHistoryLog({
+          actionType: "site_photo_upload",
+          floor: floorName,
+          count: successCount
+        });
         showToast(`${floorName} 已成功上傳 ${successCount} 張照片並同步`, "success");
       } else {
         showToast("照片上傳失敗，請確認檔案格式", "error");
@@ -2882,6 +3187,11 @@
         await saveFloorPlan(floorName, planObj);
         renderFloorPlanModalContent(floorName, planObj);
         renderFloors();
+        await addHistoryLog({
+          actionType: "floor_plan_upload",
+          floor: floorName,
+          fileName: file.name
+        });
         showToast(`${floorName} 平面圖上傳並同步完成`, "success");
       } catch (err) {
         console.error("平面圖上傳失敗:", err);
@@ -2916,6 +3226,10 @@
         await removeFloorPlan(floorName);
         renderFloorPlanModalContent(floorName, null);
         renderFloors();
+        await addHistoryLog({
+          actionType: "floor_plan_delete",
+          floor: floorName
+        });
         showToast(`已移除 ${floorName} 平面圖`, "info");
       } catch (err) {
         console.error(err);
@@ -3003,15 +3317,15 @@
     }
 
     function normalizeFloorLabel(raw) {
-      const s = String(raw || "").trim().toUpperCase().replace(/\s+/g, "");
+      const s = toHalfWidth(raw).trim().toUpperCase().replace(/\s+/g, "");
       if (!s) return "";
-      const numOnly = s.match(/^(\d{1,2})$/);
-      if (numOnly) return `${numOnly[1]}F`;
-      const fMatch = s.match(/^(\d{1,2})F$/);
-      if (fMatch) return `${fMatch[1]}F`;
-      const chMatch = s.match(/^(\d{1,2})樓$/);
-      if (chMatch) return `${chMatch[1]}F`;
-      if (/^(B\d+|R\d*F?|RF|MF)$/i.test(s)) return s;
+      const numOnly = s.match(/^0*(\d{1,2})$/);
+      if (numOnly) return `${parseInt(numOnly[1], 10)}F`;
+      const fMatch = s.match(/^0*(\d{1,2})F$/);
+      if (fMatch) return `${parseInt(fMatch[1], 10)}F`;
+      const chMatch = s.match(/^0*(\d{1,2})樓$/);
+      if (chMatch) return `${parseInt(chMatch[1], 10)}F`;
+      if (/^(B\d+F?|R\d*F?|RF|MF)$/i.test(s)) return s;
       return s;
     }
 
