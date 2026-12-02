@@ -73,6 +73,11 @@
       scrollbar-width: none;
     }
 
+    /* 避免手機端輸入框觸發自動縮放或捲動錨點跳動 */
+    textarea, input {
+      touch-action: manipulation;
+    }
+
     /* 現場照片總覽專屬列印樣式 */
     @media print {
       @page {
@@ -321,7 +326,7 @@
             type="text"
             id="historySearchInput"
             placeholder="搜尋 IP、樓層、工項或動作..."
-            class="w-full sm:w-64 bg-slate-950/80 border border-slate-700 rounded-xl px-3 py-1.5 text-xs sm:text-sm text-slate-100 placeholder-slate-500 focus:outline-none focus:ring-2 focus:ring-violet-500"
+            class="w-full sm:w-64 bg-slate-950/80 border border-slate-700 rounded-xl px-3 py-1.5 text-base sm:text-sm text-slate-100 placeholder-slate-500 focus:outline-none focus:ring-2 focus:ring-violet-500"
           />
         </div>
       </div>
@@ -355,7 +360,7 @@
         </div>
         <div>
           <label class="block text-xs font-medium text-slate-300 mb-1.5">工項名稱</label>
-          <input type="text" id="newTaskName" required placeholder="例如：止水墩、單封版、雙封版..." class="w-full bg-slate-800 border border-slate-700 rounded-xl px-3 py-2.5 text-sm text-white placeholder-slate-500 focus:outline-none focus:ring-2 focus:ring-emerald-500" />
+          <input type="text" id="newTaskName" required placeholder="例如：止水墩、單封版、雙封版..." class="w-full bg-slate-800 border border-slate-700 rounded-xl px-3 py-2.5 text-base sm:text-sm text-white placeholder-slate-500 focus:outline-none focus:ring-2 focus:ring-emerald-500" />
         </div>
         <div class="grid grid-cols-2 gap-3">
           <div>
@@ -391,11 +396,11 @@
         <input type="hidden" id="editIsHandover" value="0" />
         <div>
           <label id="editStartLabel" class="block text-xs font-medium text-slate-300 mb-1">預定開始日期</label>
-          <input type="text" id="editStartInput" placeholder="例如：2026/05/01、待安排，或留空" class="w-full bg-slate-800 border border-slate-700 rounded-xl px-3 py-2 text-sm text-white focus:outline-none focus:ring-2 focus:ring-emerald-500" />
+          <input type="text" id="editStartInput" placeholder="例如：2026/05/01、待安排，或留空" class="w-full bg-slate-800 border border-slate-700 rounded-xl px-3 py-2 text-base sm:text-sm text-white focus:outline-none focus:ring-2 focus:ring-emerald-500" />
         </div>
         <div id="editEndGroup">
           <label id="editEndLabel" class="block text-xs font-medium text-slate-300 mb-1">預定完成日期</label>
-          <input type="text" id="editEndInput" placeholder="例如：2026/05/10，或留空" class="w-full bg-slate-800 border border-slate-700 rounded-xl px-3 py-2 text-sm text-white focus:outline-none focus:ring-2 focus:ring-emerald-500" />
+          <input type="text" id="editEndInput" placeholder="例如：2026/05/10，或留空" class="w-full bg-slate-800 border border-slate-700 rounded-xl px-3 py-2 text-base sm:text-sm text-white focus:outline-none focus:ring-2 focus:ring-emerald-500" />
         </div>
         <div class="flex justify-end gap-2 pt-2">
           <button type="button" id="cancelEditScheduleBtn" class="px-4 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-300 text-sm font-medium transition cursor-pointer">取消</button>
@@ -1083,7 +1088,10 @@
           state.sitePhotosLoading = false;
           saveLocalSitePhotos();
           if (state.activeZoneFilter === "SITE_PHOTOS") {
-            renderSitePhotosPanel();
+            const activePhotoCaption = document.activeElement?.matches?.('textarea[data-action="site-photo-caption"]');
+            if (!activePhotoCaption) {
+              renderSitePhotosPanel();
+            }
           }
         },
         (err) => {
@@ -1286,14 +1294,17 @@
           async (docSnap) => {
             clearTimeout(connectTimeout);
             if (docSnap.exists()) {
+              const isTypingRemark = document.activeElement?.matches?.('textarea[data-action="remark-input"]');
               const prevScrollY = window.scrollY;
               const norm = normalizeMetaAndData(docSnap.data(), state.floorsData);
               state.meta = norm.meta;
               state.floorsData = norm.floorsData;
               saveLocalCache();
-              renderAll();
-              if (prevScrollY > 0) {
-                requestAnimationFrame(() => window.scrollTo(0, prevScrollY));
+              if (!isTypingRemark) {
+                renderAll();
+                if (prevScrollY > 0) {
+                  requestAnimationFrame(() => window.scrollTo(0, prevScrollY));
+                }
               }
               if (norm.changed) {
                 try {
@@ -1370,43 +1381,6 @@
                   renderThreeWeekPanel();
                   renderOverallProgress();
                 }
-              }
-            }
-
-            if (!state.cloudReady) {
-              state.cloudReady = true;
-              setSyncBadge("online", "雲端即時同步");
-            }
-          },
-          (err) => {
-            clearTimeout(connectTimeout);
-            console.error("Meta 監聽錯誤:", err);
-            state.cloudEnabled = false;
-            const msg = err?.code === "permission-denied" ? "雲端權限未開" : "雲端連線失敗";
-            setSyncBadge("error", msg);
-          }
-        );
-
-        fsMod.onSnapshot(
-          getFloorsColRef(),
-          (querySnap) => {
-            clearTimeout(connectTimeout);
-            if (!querySnap.empty) {
-              let updatedAny = false;
-              querySnap.forEach((docSnap) => {
-                const fName = docSnap.id;
-                const fData = docSnap.data();
-                if (fData && fData.zones) {
-                  state.floorsData[fName] = fData;
-                  updatedAny = true;
-                }
-              });
-
-              if (updatedAny) {
-                const norm = normalizeMetaAndData(state.meta, state.floorsData);
-                state.floorsData = norm.floorsData;
-                saveLocalCache();
-                renderAll();
               }
             }
 
@@ -1974,20 +1948,21 @@
                     </span>
                   </div>
 
-                  <div class="flex-1 min-w-0 flex items-stretch gap-2.5 sm:gap-3">
+                  <!-- 一般手機(<640px)：備註放工項下方；摺疊機內螢幕/平板/電腦(>=640px)：備註放工項右側 -->
+                  <div class="flex-1 min-w-0 flex flex-col sm:flex-row items-stretch gap-2.5 sm:gap-3">
                     <div class="flex-1 min-w-0 flex flex-wrap gap-2 content-start">
                       ${tasksHtml}
                     </div>
 
-                    <div class="w-28 sm:w-44 lg:w-52 shrink-0 flex flex-col">
-                      <label class="text-[10px] font-medium text-slate-400 mb-1 px-0.5">備註</label>
+                    <div class="w-full sm:w-44 lg:w-52 shrink-0 flex flex-col">
+                      <label class="text-[11px] sm:text-[10px] font-medium text-slate-400 mb-1 px-0.5">備註</label>
                       <textarea
                         data-action="remark-input"
                         data-floor="${escapeHtml(floorName)}"
                         data-zone="${escapeHtml(z.id)}"
                         placeholder="輸入備註..."
-                        rows="3"
-                        class="flex-1 w-full min-h-[76px] bg-slate-950/80 hover:bg-slate-950 focus:bg-slate-950 border border-slate-700/90 focus:border-emerald-500 rounded-xl px-2.5 py-2 text-xs text-slate-100 placeholder-slate-500 resize-y focus:outline-none focus:ring-1 focus:ring-emerald-500 transition"
+                        rows="2"
+                        class="flex-1 w-full min-h-[64px] sm:min-h-[76px] bg-slate-950/80 hover:bg-slate-950 focus:bg-slate-950 border border-slate-700/90 focus:border-emerald-500 rounded-xl px-3 py-2 sm:px-2.5 text-base sm:text-xs text-slate-100 placeholder-slate-500 resize-none sm:resize-y focus:outline-none focus:ring-1 focus:ring-emerald-500 transition"
                       >${escapeHtml(zData.remark || "")}</textarea>
                     </div>
                   </div>
@@ -2072,6 +2047,7 @@
       const floorCard = document.querySelector(`[data-floor-card="${CSS.escape(floorName)}"]`);
       if (!floorCard) return false;
 
+      const isTypingInside = floorCard.contains(document.activeElement) && document.activeElement?.tagName === "TEXTAREA";
       const prevScrollY = window.scrollY;
       const visibleZones = getVisibleZones();
       const fData = state.floorsData[floorName];
@@ -2104,7 +2080,7 @@
       if (pct) pct.textContent = `${stat.pct}%`;
       if (cnt) cnt.textContent = `已完成 ${stat.done} / ${stat.total} 項`;
 
-      if (Math.abs(window.scrollY - prevScrollY) > 1) {
+      if (!isTypingInside && Math.abs(window.scrollY - prevScrollY) > 1) {
         window.scrollTo(0, prevScrollY);
       }
       return true;
@@ -2286,7 +2262,7 @@
                           data-photo-id="${escapeHtml(photo.id)}"
                           rows="2"
                           placeholder="輸入現場狀況、施工位置或缺失說明..."
-                          class="w-full flex-1 bg-slate-900/90 focus:bg-slate-900 border border-slate-700/90 focus:border-sky-500 rounded-lg px-2.5 py-1.5 text-xs text-slate-100 placeholder-slate-500 resize-y focus:outline-none focus:ring-1 focus:ring-sky-500 transition"
+                          class="w-full flex-1 bg-slate-900/90 focus:bg-slate-900 border border-slate-700/90 focus:border-sky-500 rounded-lg px-2.5 py-1.5 text-base sm:text-xs text-slate-100 placeholder-slate-500 resize-none sm:resize-y focus:outline-none focus:ring-1 focus:ring-sky-500 transition"
                         >${escapeHtml(photo.caption || "")}</textarea>
                       </div>
                     </div>
@@ -3612,6 +3588,7 @@
         });
 
         state.meta = {
+          schemaVersion: SCHEMA_VERSION,
           floors: finalFloors,
           zones: newZones,
           floorPlanFlags: state.meta.floorPlanFlags || {},
