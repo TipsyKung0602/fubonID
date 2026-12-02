@@ -372,14 +372,13 @@
     // =========================================================================
     // 1. 常數、預設樓層與三區結構、全域狀態
     // =========================================================================
-    // 直接寫入您的 fubonid Firebase 金鑰
     const FIREBASE_CONFIG = {
-  apiKey: "AIzaSyBtc-oF__C1fDaw3ns_BeCIB534TVf1L3Y",
-  authDomain: "fubonid.firebaseapp.com",
-  projectId: "fubonid",
-  storageBucket: "fubonid.firebasestorage.app",
-  messagingSenderId: "346379118283",
-  appId: "1:346379118283:web:5b75bd494b3730855d1d4e"
+      apiKey: "AIzaSyBtc-oF__C1fDaw3ns_BeCIB534TVf1L3Y",
+      authDomain: "fubonid.firebaseapp.com",
+      projectId: "fubonid",
+      storageBucket: "fubonid.firebasestorage.app",
+      messagingSenderId: "346379118283",
+      appId: "1:346379118283:web:5b75bd494b3730855d1d4e"
     };
 
     const HANDOVER_TASK_ID = "t_handover";
@@ -430,7 +429,6 @@
       "分頁3（請匯入Excel）": "C區"
     };
 
-    // 按需動態載入 SheetJS（點擊匯入或匯出 Excel 時才下載，節省約 1MB 初始載入量）
     let xlsxLoaderPromise = null;
     function ensureXLSXLoaded() {
       if (typeof window.XLSX !== "undefined") return Promise.resolve(window.XLSX);
@@ -491,7 +489,6 @@
       return data;
     }
 
-    // 確保每個區域的最後一項皆包含「移交」並轉換舊佔位名稱
     function normalizeMetaAndData(metaObj, floorsDataObj) {
       let changed = false;
       const floors = Array.isArray(metaObj?.floors) && metaObj.floors.length ? [...metaObj.floors] : [...DEFAULT_FLOORS];
@@ -559,16 +556,15 @@
       },
       floorsData: buildDefaultFloorsData(DEFAULT_FLOORS, DEFAULT_ZONES),
       floorPlans: {},
-      activeZoneFilter: "THREE_WEEK", // 預設第一頁為「三周進度」分頁
+      activeZoneFilter: "THREE_WEEK",
       floorFilter: "ALL",
-      sortDesc: false, // 預設 1F -> 27F
+      sortDesc: false,
       activeFloorPlanFloor: null,
       floorPlanZoom: 100,
       cloudEnabled: false,
       cloudReady: false
     };
 
-    // Firebase 參考（採背景動態載入，避免阻塞首頁開啟速度）
     let db = null;
     let auth = null;
     let fb = null;
@@ -701,32 +697,6 @@
       return fb.doc(db, "artifacts", appId, "public", "data", "renovation_floorplans", floorName);
     }
 
-    async function persistMeta() {
-      state.meta.updatedAt = Date.now();
-      saveLocalCache();
-      if (!state.cloudEnabled || !db || !fb) return;
-      try {
-        await fb.setDoc(getMetaDocRef(), state.meta);
-      } catch (err) {
-        console.error("同步 Meta 失敗:", err);
-        showToast("雲端同步失敗，已暫存本機", "error");
-      }
-    }
-
-    async function persistFloor(floorName) {
-      saveLocalCache();
-      if (!state.cloudEnabled || !db || !fb) return;
-      try {
-        const floorObj = state.floorsData[floorName];
-        if (floorObj) {
-          await fb.setDoc(getFloorDocRef(floorName), floorObj);
-        }
-      } catch (err) {
-        console.error(`同步樓層 ${floorName} 失敗:`, err);
-        showToast(`${floorName} 雲端同步失敗，已暫存本機`, "error");
-      }
-    }
-
     async function persistTaskField(floorName, zoneId, taskId, updates) {
       saveLocalCache();
       if (!state.cloudEnabled || !db || !fb) return;
@@ -737,7 +707,7 @@
           payload[`zones.${zoneId}.tasks.${taskId}.${k}`] = v;
         });
         await fb.updateDoc(floorRef, payload);
-      } catch (err) {
+      } catch {
         try {
           await fb.setDoc(getFloorDocRef(floorName), state.floorsData[floorName]);
         } catch (err2) {
@@ -828,11 +798,9 @@
     }
 
     function initCloudSync() {
-      // 1. 立即同步載入本機快取並渲染畫面（零等待秒開，不阻塞於 Firebase SDK 下載）
       loadLocalCache();
       renderAll();
 
-      // 2. 於背景非同步下載 Firebase SDK 並建立雲端連線
       setTimeout(() => {
         connectFirebaseInBackground();
       }, 0);
@@ -841,7 +809,6 @@
     async function connectFirebaseInBackground() {
       setSyncBadge("loading", "連線雲端中...");
 
-      // 連線逾時偵測（12 秒內無回應則提示檢查網路或 Firebase 規則）
       const connectTimeout = setTimeout(() => {
         if (!state.cloudReady) {
           setSyncBadge("error", "雲端回應逾時（暫存本機）");
@@ -860,7 +827,6 @@
         const app = appMod.initializeApp(FIREBASE_CONFIG);
         auth = authMod.getAuth(app);
 
-        // 啟用自動長輪詢，避免公司或工地網路防火牆阻擋 WebChannel 導致卡在「連線雲端中」
         try {
           db = fsMod.initializeFirestore(app, { experimentalAutoDetectLongPolling: true });
         } catch {
@@ -870,7 +836,6 @@
         await authMod.signInAnonymously(auth);
         state.cloudEnabled = true;
 
-        // 監聽 Meta（區域、工項、樓層清單、平面圖標記）
         fsMod.onSnapshot(
           getMetaDocRef(),
           async (snap) => {
@@ -909,7 +874,6 @@
           }
         );
 
-        // 監聽所有樓層進度文件
         fsMod.onSnapshot(
           getFloorsColRef(),
           (querySnap) => {
@@ -964,7 +928,6 @@
       const s = String(rawStr || "").trim();
       if (!s || !/\d/.test(s)) return null;
 
-      // 完整年月日（西元或民國年）
       const fullMatch = s.match(/^(\d{2,4})\s*[\/\-\.年]\s*(\d{1,2})\s*[\/\-\.月]\s*(\d{1,2})日?$/);
       if (fullMatch) {
         let y = parseInt(fullMatch[1], 10);
@@ -977,7 +940,6 @@
         return null;
       }
 
-      // 僅有月／日（例如 12/5、1/8）：自動比對最接近目前日期的年份以相容跨年週次
       const mdMatch = s.match(/^(\d{1,2})\s*[\/\-\.月]\s*(\d{1,2})日?$/);
       if (mdMatch) {
         const m = parseInt(mdMatch[1], 10);
@@ -1387,20 +1349,17 @@
 
               return `
                 <div class="p-3 sm:p-3.5 border-t border-slate-800/80 flex flex-col md:flex-row gap-2.5 md:gap-3 items-stretch">
-                  <!-- 左側區域名稱標籤 -->
                   <div class="md:w-36 lg:w-40 shrink-0 flex items-center md:items-start md:pt-1.5">
                     <span class="inline-flex items-center px-2.5 py-1 rounded-lg bg-slate-800/90 border border-slate-700/90 text-xs font-semibold text-slate-200 leading-snug break-words">
                       ${escapeHtml(z.name)}
                     </span>
                   </div>
 
-                  <!-- 中間工項按鈕區（自動換行）＋ 右側固定備註框 -->
                   <div class="flex-1 min-w-0 flex items-stretch gap-2.5 sm:gap-3">
                     <div class="flex-1 min-w-0 flex flex-wrap gap-2 content-start">
                       ${tasksHtml}
                     </div>
 
-                    <!-- 永遠固定在工項按鈕最右邊的備註框 -->
                     <div class="w-28 sm:w-44 lg:w-52 shrink-0 flex flex-col">
                       <label class="text-[10px] font-medium text-slate-400 mb-1 px-0.5">備註</label>
                       <textarea
@@ -1420,7 +1379,6 @@
 
           return `
             <section class="floor-card bg-slate-900/90 border border-slate-800 rounded-2xl shadow-lg overflow-hidden" data-floor-card="${escapeHtml(floorName)}">
-              <!-- 樓層頂部標題、進度棒與平面圖按鈕 -->
               <div class="px-3.5 sm:px-4 py-2.5 bg-slate-800/50 flex flex-wrap items-center justify-between gap-2.5">
                 <div class="flex items-center gap-2.5">
                   <span class="px-2.5 py-1 rounded-xl bg-gradient-to-br from-slate-700 to-slate-800 border border-slate-600/80 text-sm sm:text-base font-bold text-white tracking-wide min-w-[52px] text-center">
@@ -1429,7 +1387,6 @@
                   <span class="text-xs text-slate-400 tabular-nums" data-floor-count="${escapeHtml(floorName)}">已完成 ${stat.done} / ${stat.total} 項</span>
                 </div>
 
-                <!-- 進度棒 + 平面圖按鈕 -->
                 <div class="flex items-center gap-2.5 sm:gap-3 flex-1 sm:flex-initial justify-end">
                   <div class="flex items-center gap-2 flex-1 sm:flex-initial max-w-[200px] sm:w-40">
                     <div class="flex-1 h-2 bg-slate-950 rounded-full overflow-hidden border border-slate-700/60">
@@ -1454,7 +1411,6 @@
                 </div>
               </div>
 
-              <!-- 該樓層各區域列 -->
               <div>${zonesRowsHtml}</div>
             </section>
           `;
@@ -1462,7 +1418,6 @@
         .join("");
     }
 
-    // 局部更新單一工項按鈕與該樓層/總進度（點擊零延遲，不重繪整頁）
     function updateSingleTaskUI(floorName, zoneId, taskId) {
       const zone = state.meta.zones.find((z) => z.id === zoneId);
       const task = zone?.tasks.find((t) => t.id === taskId);
@@ -1506,7 +1461,6 @@
       el.classList.remove("flex");
     }
 
-    // 事件委派：樓層容器內所有互動
     const floorsContainerEl = document.getElementById("floorsContainer");
     floorsContainerEl?.addEventListener("click", async (e) => {
       const btn = e.target.closest("[data-action]");
@@ -1558,7 +1512,6 @@
       }
     });
 
-    // 備註輸入防抖自動同步
     floorsContainerEl?.addEventListener("input", (e) => {
       const textarea = e.target.closest('textarea[data-action="remark-input"]');
       if (!textarea) return;
@@ -1578,7 +1531,6 @@
       );
     });
 
-    // 編輯單一工項時程表單送出
     document.getElementById("editScheduleForm")?.addEventListener("submit", async (e) => {
       e.preventDefault();
       const floor = document.getElementById("editFloorKey").value;
@@ -1603,7 +1555,6 @@
       showToast("時程已更新並同步", "success");
     });
 
-    // 樓層篩選與排序切換
     document.getElementById("floorJumpSelect")?.addEventListener("change", (e) => {
       state.floorFilter = e.target.value;
       renderOverallProgress();
@@ -1616,7 +1567,6 @@
       renderFloors();
     });
 
-    // 新增工項彈窗
     document.getElementById("btnAddTask")?.addEventListener("click", () => {
       const sel = document.getElementById("newTaskZone");
       sel.innerHTML = state.meta.zones
@@ -1673,7 +1623,6 @@
       }
     });
 
-    // 關閉彈窗按鈕綁定
     ["closeAddTaskModal", "cancelAddTaskBtn"].forEach((id) =>
       document.getElementById(id)?.addEventListener("click", () => closeModal("addTaskModal"))
     );
@@ -1686,7 +1635,6 @@
     );
     document.getElementById("closeFloorPlanModal")?.addEventListener("click", () => closeModal("floorPlanModal"));
 
-    // 點擊遮罩背景關閉彈窗
     ["addTaskModal", "editScheduleModal", "helpModal", "floorPlanModal"].forEach((modalId) => {
       document.getElementById(modalId)?.addEventListener("click", (e) => {
         if (e.target.id === modalId) closeModal(modalId);
@@ -1800,7 +1748,6 @@
             ctx.fillRect(0, 0, width, height);
             ctx.drawImage(img, 0, 0, width, height);
 
-            // 逐步微調品質確保檔案大小在 Firestore 單文件限制 (< 850KB) 內
             let q = quality;
             let dataUrl = canvas.toDataURL("image/jpeg", q);
             while (dataUrl.length > 850 * 1024 && q > 0.4) {
@@ -1849,7 +1796,6 @@
       const btn = document.getElementById("btnDeleteFloorPlan");
       if (!floorName || !btn) return;
 
-      // 兩段式點擊確認（避免使用瀏覽器原生 confirm）
       if (btn.dataset.confirming !== "1") {
         btn.dataset.confirming = "1";
         btn.querySelector("span").textContent = "再按一次確認移除";
@@ -1892,7 +1838,6 @@
     function formatExcelDateCell(cell, isDate1904) {
       if (!cell) return "";
 
-      // 若是日期型態物件
       if (cell.t === "d" && cell.v instanceof Date && !isNaN(cell.v.getTime())) {
         const fmt = String(cell.z || "").toLowerCase();
         const y = cell.v.getFullYear();
@@ -1902,7 +1847,6 @@
         return `${y}/${String(m).padStart(2, "0")}/${String(d).padStart(2, "0")}`;
       }
 
-      // 若是數值型態但具有日期格式或合理 Excel 日期序號
       if (cell.t === "n" && typeof cell.v === "number") {
         const fmt = String(cell.z || "").toLowerCase();
         const looksLikeDateFmt = /[ymd]|年|月|日/.test(fmt) && !fmt.includes("general");
@@ -1918,7 +1862,6 @@
         }
       }
 
-      // 其餘文字或一般儲存格照實輸出
       const raw = cell.w !== undefined && cell.w !== null ? String(cell.w) : String(cell.v ?? "");
       return raw.trim();
     }
@@ -1927,31 +1870,26 @@
       const s = String(text || "").trim();
       if (!s) return { start: "", end: "" };
 
-      // 單一完整 ISO 日期如 2026-12-05 不要誤切
       if (/^\d{4}-\d{1,2}-\d{1,2}$/.test(s)) {
         return { start: s.replace(/-/g, "/"), end: "" };
       }
 
-      // 換行分隔兩個日期或文字
       if (s.includes("\n")) {
         const parts = s.split(/\r?\n/).map((p) => p.trim()).filter(Boolean);
         if (parts.length >= 2) return { start: parts[0], end: parts[1] };
         return { start: parts[0] || "", end: "" };
       }
 
-      // 區間符號（~、～、至、到、—、–）
       const tildeParts = s.split(/\s*(?:~|～|至|到|—|–)\s*/);
       if (tildeParts.length >= 2) {
         return { start: tildeParts[0].trim(), end: tildeParts[1].trim() };
       }
 
-      // 短橫線區間（例如 12/5-12/8 或 2026/12/5 - 2026/12/8）
       const dashMatch = s.match(/^(\d{1,4}[\/\.]\d{1,2}(?:[\/\.]\d{1,2})?)\s*-\s*(\d{1,4}[\/\.]\d{1,2}(?:[\/\.]\d{1,2})?)$/);
       if (dashMatch) {
         return { start: dashMatch[1].trim(), end: dashMatch[2].trim() };
       }
 
-      // 空白分隔的兩個日期（如 "12/5 12/8"）
       const spaceDates = s.match(/^(\d{1,4}[\/\-\.]\d{1,2}(?:[\/\-\.]\d{1,2})?)\s+(\d{1,4}[\/\-\.]\d{1,2}(?:[\/\-\.]\d{1,2})?)$/);
       if (spaceDates) {
         return { start: spaceDates[1].trim(), end: spaceDates[2].trim() };
@@ -2002,7 +1940,6 @@
         ec: m.e.c - range.s.c
       }));
 
-      // 展開合併儲存格（保留起始格值，但記錄合併資訊以判斷工項跨欄寬度）
       merges.forEach((m) => {
         const val = rows[m.sr]?.[m.sc] ?? "";
         for (let r = m.sr; r <= m.er; r++) {
@@ -2045,7 +1982,6 @@
             return;
           }
 
-          // 找出第 1 行標題列（通常是 row 0，若 row 0 全空則往下找第一列有文字的列）
           let headerRowIdx = 0;
           while (headerRowIdx < Math.min(5, numRows) && rows[headerRowIdx].every((v) => !v)) {
             headerRowIdx++;
@@ -2053,12 +1989,10 @@
           const headerRow = rows[headerRowIdx] || [];
           const nextRow = rows[headerRowIdx + 1] || [];
 
-          // 檢查是否存在次標題列（如：預定開始 / 預定完成 / 開始 / 結束 / 起 / 迄 / 進場 / 退場 / 狀態 / 移交時程）
           const subHeaderRegex = /開始|結束|完成|進場|退場|起|迄|狀態|時程|日期/;
           const hasSubHeaderRow = nextRow.some((v) => subHeaderRegex.test(String(v || "")));
           const dataStartRow = hasSubHeaderRow ? headerRowIdx + 2 : headerRowIdx + 1;
 
-          // 判斷樓層欄位置（預設第 0 欄）
           let floorColIdx = 0;
           for (let c = 0; c < Math.min(3, numCols); c++) {
             if (/樓層|樓別|floor/i.test(headerRow[c] || "")) {
@@ -2067,7 +2001,6 @@
             }
           }
 
-          // 解析各工項欄位群組
           const colTaskGroups = [];
           let remarkColIdx = -1;
           let c = floorColIdx + 1;
@@ -2086,18 +2019,15 @@
               continue;
             }
 
-            // 檢查標題是否有橫向合併或連續相同標題
             const mergeObj = merges.find((m) => m.sr <= headerRowIdx && m.er >= headerRowIdx && m.sc === c);
             let span = mergeObj ? mergeObj.ec - mergeObj.sc + 1 : 1;
 
-            // 若沒有合併，但右邊相鄰欄位標題完全相同，也視為同一工項群組
             if (span === 1) {
               while (c + span < numCols && String(headerRow[c + span] || "").trim() === title) {
                 span++;
               }
             }
 
-            // 若仍為 1 欄，但存在次標題列且右方標題為空、次標題有「完成/結束/迄/退場/狀態」字樣，視為未合併雙欄或三欄
             if (span === 1 && hasSubHeaderRow) {
               while (
                 c + span < numCols &&
@@ -2149,7 +2079,6 @@
             c += span;
           }
 
-          // 若分頁中沒有移交欄位，自動補上最後一項「移交」
           const hasHandoverCol = colTaskGroups.some((g) => g.isHandover);
           const zoneTasks = colTaskGroups.map((g) => ({ id: g.id, name: g.name }));
           if (!hasHandoverCol) {
@@ -2162,7 +2091,6 @@
             tasks: zoneTasks
           });
 
-          // 解析每一列樓層資料（支援同樓層縱向雙列：上列開始、下列完成）
           const zoneFloorMap = {};
           let lastFloorKey = "";
 
@@ -2173,7 +2101,6 @@
             const rawFloor = String(row[floorColIdx] || "").trim();
             let floorKey = normalizeFloorLabel(rawFloor);
 
-            // 檢查是否是同樓層的第二列（縱向雙列格式，例如樓層欄空白或與上一列相同）
             let isSecondRowOfSameFloor = false;
             if (!floorKey && lastFloorKey) {
               floorKey = lastFloorKey;
@@ -2183,7 +2110,6 @@
             }
 
             if (!floorKey) continue;
-            // 跳過總計／小計列
             if (/總計|小計|合計|備註/.test(floorKey)) continue;
 
             lastFloorKey = floorKey;
@@ -2206,7 +2132,6 @@
               const vStatus = g.statusCol >= 0 ? String(row[g.statusCol] || "").trim() : "";
 
               if (isSecondRowOfSameFloor) {
-                // 縱向第二列視為該樓層工項的預定完成日期
                 if (vStart && !rec.end && !g.isHandover) {
                   rec.end = vStart;
                 }
@@ -2229,7 +2154,6 @@
                 if (g.statusCol >= 0) {
                   rec.completed = parseCompletedValue(vStatus);
                 } else {
-                  // 若原本系統已有同樓層同區同工項完成紀錄，嘗試保留完成勾選狀態
                   const prevZone = state.meta.zones[zIdx];
                   const prevTask = prevZone?.tasks.find((pt) => pt.name === g.name);
                   if (prevZone && prevTask) {
@@ -2253,7 +2177,6 @@
           parsedByZone[zoneId] = zoneFloorMap;
         });
 
-        // 整理樓層清單（若 Excel 內有樓層就依樓層由低到高排序，否則沿用 1F–27F）
         const floorRank = (f) => {
           const b = f.match(/^B(\d+)$/i);
           if (b) return -parseInt(b[1], 10);
