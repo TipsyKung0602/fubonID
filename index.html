@@ -84,6 +84,7 @@
       header,
       footer,
       #threeWeekPanel,
+      #historyLogPanel,
       #floorsContainer,
       #toastContainer,
       .no-print {
@@ -187,7 +188,7 @@
 
       <!-- 第二列：區域分頁切換 + 總體進度條與樓層篩選控制 -->
       <div class="mt-3 pt-3 border-t border-slate-800/80 flex flex-col lg:flex-row lg:items-center justify-between gap-3">
-        <!-- 分頁切換（三周進度 + 現場照片 + 全部區域 + Excel 3個分頁） -->
+        <!-- 分頁切換（三周進度 + 現場照片 + 全部區域 + Excel 3個分頁 + 歷程記錄） -->
         <div id="zoneTabsContainer" class="flex items-stretch gap-2 overflow-x-auto no-scrollbar pb-0.5">
           <!-- 由 JS 動態產生 -->
         </div>
@@ -207,19 +208,17 @@
               <option value="ALL">全部樓層</option>
             </select>
 
-            <button id="btnToggleSort" type="button" class="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 text-xs sm:text-sm font-medium transition cursor-pointer" title="切換樓層排序方向">
-              <svg class="w-3.5 h-3.5 text-slate-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M7 16V4m0 0L3 8m4-4l4 4m6 0v12m0 0l4-4m-4 4l-4-4" />
-              </svg>
-              <span id="sortLabel" class="tabular-nums">1F→27F</span>
-            </button>
+            <select id="floorSortSelect" class="bg-slate-800 text-slate-200 text-xs sm:text-sm rounded-xl border border-slate-700 px-2.5 py-1.5 focus:outline-none focus:ring-2 focus:ring-emerald-500 cursor-pointer" title="選擇樓層排序方式">
+              <option value="asc">1F到27樓</option>
+              <option value="desc">27樓到1樓</option>
+            </select>
           </div>
         </div>
       </div>
     </div>
   </header>
 
-  <!-- ==================== 主內容區：獨立三周進度分頁 + 現場照片分頁 + 各樓層進度卡片 ==================== -->
+  <!-- ==================== 主內容區：獨立三周進度分頁 + 現場照片分頁 + 歷程記錄分頁 + 各樓層進度卡片 ==================== -->
   <main class="flex-1 max-w-[1600px] w-full mx-auto px-3 sm:px-6 py-4 sm:py-6 space-y-4">
     <!-- 第一分頁：獨立三周進度總覽（上周、本周、下周，清楚列出區域、樓層、工項） -->
     <section id="threeWeekPanel" class="bg-slate-900/90 border border-slate-800 rounded-2xl shadow-lg overflow-hidden">
@@ -284,6 +283,39 @@
 
       <div id="sitePhotosContent" class="space-y-4">
         <!-- 由 JS 動態產生 1F-27F 上傳區 或 各樓層圖文總覽 -->
+      </div>
+    </section>
+
+    <!-- 最後一個分頁：時程修改歷程記錄 -->
+    <section id="historyLogPanel" class="hidden space-y-4">
+      <div class="bg-slate-900/90 border border-slate-800 rounded-2xl p-3.5 sm:p-4 shadow-lg flex flex-wrap items-center justify-between gap-3">
+        <div class="flex items-center gap-2.5">
+          <span class="w-9 h-9 rounded-xl bg-violet-500/20 text-violet-300 border border-violet-500/30 flex items-center justify-center shrink-0">
+            <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z" />
+            </svg>
+          </span>
+          <div>
+            <div class="flex items-center gap-2 flex-wrap">
+              <h2 class="text-sm sm:text-base font-bold text-white">工項時程修改歷程記錄</h2>
+              <span id="historyTotalBadge" class="px-2 py-0.5 text-xs font-semibold rounded-full bg-violet-500/15 text-violet-300 border border-violet-500/30 tabular-nums">共 0 筆</span>
+            </div>
+            <p class="text-xs text-slate-400 mt-0.5">自動記錄每次修改工項時程的時間點，以及原先內容與修改後的對照</p>
+          </div>
+        </div>
+
+        <div class="flex items-center gap-2 w-full sm:w-auto">
+          <input
+            type="text"
+            id="historySearchInput"
+            placeholder="搜尋樓層、區域或工項..."
+            class="w-full sm:w-56 bg-slate-950/80 border border-slate-700 rounded-xl px-3 py-1.5 text-xs sm:text-sm text-slate-100 placeholder-slate-500 focus:outline-none focus:ring-2 focus:ring-violet-500"
+          />
+        </div>
+      </div>
+
+      <div id="historyLogContent" class="space-y-2.5">
+        <!-- 由 JS 動態產生歷程清單 -->
       </div>
     </section>
 
@@ -513,6 +545,7 @@
     const LOCAL_STORAGE_KEY = "renovation_tracker_state_v2";
     const LOCAL_PLANS_KEY = "renovation_tracker_plans_v1";
     const LOCAL_SITE_PHOTOS_KEY = "renovation_tracker_site_photos_v1";
+    const LOCAL_HISTORY_KEY = "renovation_tracker_history_v1";
     const XLSX_CDN_URL = "https://cdn.sheetjs.com/xlsx-0.20.2/package/dist/xlsx.full.min.js";
 
     const DEFAULT_ZONES = [
@@ -690,6 +723,10 @@
       sitePhotosListenerStarted: false,
       sitePhotosLoading: false,
       pendingUploadFloor: null,
+      historyLogs: [],
+      historyListenerStarted: false,
+      historyLoading: false,
+      historySearchText: "",
       activeZoneFilter: "THREE_WEEK",
       floorFilter: "ALL",
       sortDesc: false,
@@ -838,6 +875,93 @@
 
     function getSitePhotoDocRef(photoId) {
       return fb.doc(db, "artifacts", appId, "public", "data", "renovation_site_photos", photoId);
+    }
+
+    function getHistoryColRef() {
+      return fb.collection(db, "artifacts", appId, "public", "data", "renovation_history");
+    }
+
+    function getHistoryDocRef(logId) {
+      return fb.doc(db, "artifacts", appId, "public", "data", "renovation_history", logId);
+    }
+
+    function saveLocalHistory() {
+      try {
+        localStorage.setItem(LOCAL_HISTORY_KEY, JSON.stringify(state.historyLogs.slice(0, 500)));
+      } catch (e) {
+        console.warn("本機歷程快取寫入失敗:", e);
+      }
+    }
+
+    function loadLocalHistory() {
+      try {
+        const raw = localStorage.getItem(LOCAL_HISTORY_KEY);
+        if (!raw) return;
+        const parsed = JSON.parse(raw);
+        if (Array.isArray(parsed)) {
+          state.historyLogs = parsed;
+        }
+      } catch (e) {
+        console.warn("讀取本機歷程快取失敗:", e);
+      }
+    }
+
+    function ensureHistorySubscribed() {
+      if (state.historyLogs.length === 0) {
+        loadLocalHistory();
+      }
+      if (state.historyListenerStarted || !state.cloudEnabled || !db || !fb) return;
+
+      state.historyListenerStarted = true;
+      state.historyLoading = true;
+      if (state.activeZoneFilter === "HISTORY_LOG") renderHistoryLogPanel();
+
+      fb.onSnapshot(
+        getHistoryColRef(),
+        (querySnap) => {
+          const list = [];
+          querySnap.forEach((docSnap) => {
+            const d = docSnap.data();
+            if (d && d.timestamp) {
+              list.push({ id: docSnap.id, ...d });
+            }
+          });
+          list.sort((a, b) => (b.timestamp || 0) - (a.timestamp || 0));
+          state.historyLogs = list;
+          state.historyLoading = false;
+          saveLocalHistory();
+          if (state.activeZoneFilter === "HISTORY_LOG") {
+            renderHistoryLogPanel();
+          }
+        },
+        (err) => {
+          console.error("歷程記錄監聽錯誤:", err);
+          state.historyLoading = false;
+          if (state.activeZoneFilter === "HISTORY_LOG") {
+            renderHistoryLogPanel();
+          }
+        }
+      );
+    }
+
+    async function addHistoryLog(entry) {
+      const logObj = {
+        id: `his_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`,
+        timestamp: Date.now(),
+        ...entry
+      };
+      state.historyLogs = [logObj, ...state.historyLogs.filter((x) => x.id !== logObj.id)];
+      saveLocalHistory();
+      if (state.activeZoneFilter === "HISTORY_LOG") {
+        renderHistoryLogPanel();
+      }
+      if (state.cloudEnabled && db && fb) {
+        try {
+          await fb.setDoc(getHistoryDocRef(logObj.id), logObj);
+        } catch (err) {
+          console.error("寫入雲端歷程失敗:", err);
+        }
+      }
     }
 
     function saveLocalSitePhotos() {
@@ -1085,6 +1209,9 @@
         if (state.activeZoneFilter === "SITE_PHOTOS") {
           ensureSitePhotosSubscribed();
         }
+        if (state.activeZoneFilter === "HISTORY_LOG") {
+          ensureHistorySubscribed();
+        }
 
         fsMod.onSnapshot(
           getMetaDocRef(),
@@ -1173,8 +1300,43 @@
     }
 
     // =========================================================================
-    // 3. 畫面渲染：三周進度看板、現場照片分頁、分頁切換、樓層選單、進度條與各樓層卡片
+    // 3. 畫面渲染：三周進度看板、現場照片分頁、歷程記錄分頁、分頁切換與各樓層卡片
     // =========================================================================
+    function getFloorRank(f) {
+      const s = String(f || "").trim().toUpperCase();
+      const b = s.match(/^B(\d+)$/);
+      if (b) return -parseInt(b[1], 10);
+      const n = s.match(/^(\d+)F$/);
+      if (n) return parseInt(n[1], 10);
+      if (/^R/.test(s)) return 999;
+      return 500;
+    }
+
+    function getAscendingFloors() {
+      return [...state.meta.floors].sort((a, b) => getFloorRank(a) - getFloorRank(b));
+    }
+
+    function getSortedFloors() {
+      const list = getAscendingFloors();
+      return state.sortDesc ? list.reverse() : list;
+    }
+
+    function getVisibleZones() {
+      if (
+        state.activeZoneFilter === "ALL" ||
+        state.activeZoneFilter === "THREE_WEEK" ||
+        state.activeZoneFilter === "SITE_PHOTOS" ||
+        state.activeZoneFilter === "HISTORY_LOG"
+      ) {
+        return state.meta.zones;
+      }
+      return state.meta.zones.filter((z) => z.id === state.activeZoneFilter);
+    }
+
+    function hasFloorPlan(floorName) {
+      return !!(state.floorPlans[floorName]?.imageData || state.meta.floorPlanFlags?.[floorName]);
+    }
+
     function parseScheduleDate(rawStr, refDate = new Date()) {
       const s = String(rawStr || "").trim();
       if (!s || !/\d/.test(s)) return null;
@@ -1242,9 +1404,10 @@
       };
 
       const checkOverlap = (tStart, tEnd, range) => tStart <= range.end && tEnd >= range.start;
+      const ascFloors = getAscendingFloors();
 
       targetZones.forEach((z) => {
-        state.meta.floors.forEach((f) => {
+        ascFloors.forEach((f) => {
           z.tasks.forEach((t) => {
             const tData = state.floorsData[f]?.zones?.[z.id]?.tasks?.[t.id];
             if (!tData) return;
@@ -1354,45 +1517,27 @@
       grid.querySelectorAll("[data-jump-floor]").forEach((btn) => {
         btn.addEventListener("click", () => {
           const targetFloor = btn.dataset.jumpFloor;
-          const targetZone = btn.dataset.jumpZone || "ALL";
-          state.activeZoneFilter = targetZone;
-          if (state.floorFilter !== "ALL" && state.floorFilter !== targetFloor) {
-            state.floorFilter = "ALL";
-          }
+          const targetZone = btn.dataset.jumpZone;
+          state.activeZoneFilter = targetZone || "ALL";
+          state.floorFilter = "ALL";
           renderAll();
-
-          requestAnimationFrame(() => {
+          setTimeout(() => {
             const card = document.querySelector(`[data-floor-card="${CSS.escape(targetFloor)}"]`);
             if (card) {
               card.scrollIntoView({ behavior: "smooth", block: "center" });
               card.classList.add("ring-2", "ring-amber-400");
-              setTimeout(() => card.classList.remove("ring-2", "ring-amber-400"), 1500);
+              setTimeout(() => card.classList.remove("ring-2", "ring-amber-400"), 1800);
             }
-          });
+          }, 80);
         });
       });
-    }
-
-    function getSortedFloors() {
-      const list = [...state.meta.floors];
-      return state.sortDesc ? list.reverse() : list;
-    }
-
-    function getVisibleZones() {
-      if (state.activeZoneFilter === "ALL" || state.activeZoneFilter === "THREE_WEEK" || state.activeZoneFilter === "SITE_PHOTOS") {
-        return state.meta.zones;
-      }
-      return state.meta.zones.filter((z) => z.id === state.activeZoneFilter);
-    }
-
-    function hasFloorPlan(floorName) {
-      return !!(state.floorPlans[floorName]?.imageData || state.meta.floorPlanFlags?.[floorName]);
     }
 
     function renderAll() {
       renderZoneTabs();
       renderThreeWeekPanel();
       renderSitePhotosPanel();
+      renderHistoryLogPanel();
       renderFloorJumpSelect();
       renderOverallProgress();
       renderFloors();
@@ -1406,7 +1551,8 @@
         { id: "THREE_WEEK", label: "三周進度" },
         { id: "SITE_PHOTOS", label: "現場照片" },
         { id: "ALL", label: "全部區域" },
-        ...state.meta.zones.map((z) => ({ id: z.id, label: z.name }))
+        ...state.meta.zones.map((z) => ({ id: z.id, label: z.name })),
+        { id: "HISTORY_LOG", label: "歷程記錄" }
       ];
 
       container.innerHTML = tabs
@@ -1414,12 +1560,15 @@
           const active = state.activeZoneFilter === tab.id;
           const isThreeWeek = tab.id === "THREE_WEEK";
           const isSitePhotos = tab.id === "SITE_PHOTOS";
+          const isHistory = tab.id === "HISTORY_LOG";
           const cls = active
             ? (isThreeWeek
                 ? "bg-amber-500 text-slate-950 border-amber-400 shadow-md shadow-amber-900/40 font-bold"
                 : isSitePhotos
                   ? "bg-sky-500 text-slate-950 border-sky-400 shadow-md shadow-sky-900/40 font-bold"
-                  : "bg-emerald-600 text-white border-emerald-500 shadow-md shadow-emerald-900/40")
+                  : isHistory
+                    ? "bg-violet-500 text-white border-violet-400 shadow-md shadow-violet-900/40 font-bold"
+                    : "bg-emerald-600 text-white border-emerald-500 shadow-md shadow-emerald-900/40")
             : "bg-slate-800/90 text-slate-300 border-slate-700 hover:bg-slate-700 hover:text-white";
 
           return `
@@ -1439,6 +1588,8 @@
           state.activeZoneFilter = btn.dataset.zoneTab;
           if (state.activeZoneFilter === "SITE_PHOTOS") {
             ensureSitePhotosSubscribed();
+          } else if (state.activeZoneFilter === "HISTORY_LOG") {
+            ensureHistorySubscribed();
           }
           renderAll();
         });
@@ -1449,19 +1600,18 @@
       const sel = document.getElementById("floorJumpSelect");
       if (!sel) return;
       const current = state.floorFilter;
-      const floors = getSortedFloors();
+      // 固定由 1F 開始往上排列至 27F
+      const ascFloors = getAscendingFloors();
 
       sel.innerHTML =
-        `<option value="ALL">全部樓層 (${floors.length})</option>` +
-        floors
+        `<option value="ALL">全部樓層 (${ascFloors.length})</option>` +
+        ascFloors
           .map((f) => `<option value="${escapeHtml(f)}" ${f === current ? "selected" : ""}>${escapeHtml(f)}</option>`)
           .join("");
 
-      const sortLabel = document.getElementById("sortLabel");
-      if (sortLabel) {
-        const first = floors[0] || "1F";
-        const last = floors[floors.length - 1] || "27F";
-        sortLabel.textContent = `${first}→${last}`;
+      const sortSel = document.getElementById("floorSortSelect");
+      if (sortSel) {
+        sortSel.value = state.sortDesc ? "desc" : "asc";
       }
     }
 
@@ -1482,7 +1632,12 @@
 
     function renderOverallProgress() {
       const visibleZones = getVisibleZones();
-      const targetFloors = (state.activeZoneFilter === "THREE_WEEK" || state.activeZoneFilter === "SITE_PHOTOS" || state.floorFilter === "ALL")
+      const targetFloors = (
+        state.activeZoneFilter === "THREE_WEEK" ||
+        state.activeZoneFilter === "SITE_PHOTOS" ||
+        state.activeZoneFilter === "HISTORY_LOG" ||
+        state.floorFilter === "ALL"
+      )
         ? state.meta.floors
         : state.meta.floors.filter((f) => f === state.floorFilter);
 
@@ -1575,9 +1730,10 @@
 
       const isThreeWeekTab = state.activeZoneFilter === "THREE_WEEK";
       const isSitePhotosTab = state.activeZoneFilter === "SITE_PHOTOS";
-      container.classList.toggle("hidden", isThreeWeekTab || isSitePhotosTab);
-      if (floorControls) floorControls.classList.toggle("hidden", isThreeWeekTab);
-      if (isThreeWeekTab || isSitePhotosTab) return;
+      const isHistoryTab = state.activeZoneFilter === "HISTORY_LOG";
+      container.classList.toggle("hidden", isThreeWeekTab || isSitePhotosTab || isHistoryTab);
+      if (floorControls) floorControls.classList.toggle("hidden", isThreeWeekTab || isHistoryTab);
+      if (isThreeWeekTab || isSitePhotosTab || isHistoryTab) return;
 
       const visibleZones = getVisibleZones();
       const sortedFloors = getSortedFloors();
@@ -1936,8 +2092,124 @@
         .join("");
     }
 
+    function renderHistoryLogPanel() {
+      const panel = document.getElementById("historyLogPanel");
+      const content = document.getElementById("historyLogContent");
+      if (!panel || !content) return;
+
+      const isHistoryTab = state.activeZoneFilter === "HISTORY_LOG";
+      panel.classList.toggle("hidden", !isHistoryTab);
+      if (!isHistoryTab) return;
+
+      const totalBadge = document.getElementById("historyTotalBadge");
+      const kw = state.historySearchText.trim().toLowerCase();
+
+      const filtered = state.historyLogs.filter((item) => {
+        if (!kw) return true;
+        const hay = `${item.floor || ""} ${item.zoneName || ""} ${item.taskName || ""} ${item.oldStart || ""} ${item.oldEnd || ""} ${item.newStart || ""} ${item.newEnd || ""} ${item.summary || ""}`.toLowerCase();
+        return hay.includes(kw);
+      });
+
+      if (totalBadge) {
+        totalBadge.textContent = kw ? `符合 ${filtered.length} / 共 ${state.historyLogs.length} 筆` : `共 ${state.historyLogs.length} 筆`;
+      }
+
+      if (state.historyLoading && state.historyLogs.length === 0) {
+        content.innerHTML = `
+          <div class="bg-slate-900/90 border border-slate-800 rounded-2xl py-14 flex flex-col items-center justify-center text-slate-400">
+            <div class="w-9 h-9 border-4 border-slate-700 border-t-violet-400 rounded-full animate-spin mb-3"></div>
+            <p class="text-xs sm:text-sm">正在從雲端讀取歷程記錄...</p>
+          </div>
+        `;
+        return;
+      }
+
+      if (filtered.length === 0) {
+        content.innerHTML = `
+          <div class="bg-slate-900/90 border border-slate-800 rounded-2xl py-14 px-4 text-center">
+            <p class="text-slate-300 text-sm font-semibold">${kw ? "找不到符合搜尋條件的歷程記錄" : "目前尚無時程修改歷程記錄"}</p>
+            <p class="text-slate-400 text-xs mt-1">當有人修改任何樓層工項的預定開始、預定完成或移交時程時，系統會自動記錄於此</p>
+          </div>
+        `;
+        return;
+      }
+
+      const fmtVal = (v) => (String(v || "").trim() ? escapeHtml(String(v).trim()) : `<span class="text-slate-500 italic">（空白）</span>`);
+
+      content.innerHTML = filtered
+        .map((item) => {
+          const timeStr = formatDateTime(item.timestamp);
+
+          if (item.actionType === "excel_import") {
+            return `
+              <div class="bg-slate-900/90 border border-slate-800 rounded-2xl p-3.5 sm:p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
+                <div class="space-y-1">
+                  <div class="flex items-center gap-2 flex-wrap">
+                    <span class="px-2 py-0.5 rounded-md bg-blue-500/20 text-blue-300 border border-blue-500/30 text-xs font-semibold">Excel 匯入更新</span>
+                    <span class="text-xs sm:text-sm font-semibold text-white">${escapeHtml(item.fileName || "裝修進度總表.xlsx")}</span>
+                  </div>
+                  <p class="text-xs text-slate-300">${escapeHtml(item.summary || "已更新進度表資料")}</p>
+                </div>
+                <span class="text-xs text-slate-400 tabular-nums shrink-0">${escapeHtml(timeStr)}</span>
+              </div>
+            `;
+          }
+
+          const diffLines = [];
+          if (item.isHandover) {
+            diffLines.push(`
+              <div class="flex flex-wrap items-center gap-1.5 text-xs">
+                <span class="text-cyan-400 font-medium">移交時程：</span>
+                <span class="px-2 py-0.5 rounded-md bg-slate-800 text-slate-300 line-through decoration-slate-500/70">${fmtVal(item.oldStart)}</span>
+                <span class="text-violet-400 font-bold">→</span>
+                <span class="px-2 py-0.5 rounded-md bg-violet-500/20 text-violet-200 border border-violet-500/40 font-semibold">${fmtVal(item.newStart)}</span>
+              </div>
+            `);
+          } else {
+            if ((item.oldStart || "") !== (item.newStart || "")) {
+              diffLines.push(`
+                <div class="flex flex-wrap items-center gap-1.5 text-xs">
+                  <span class="text-slate-400 font-medium">預定開始：</span>
+                  <span class="px-2 py-0.5 rounded-md bg-slate-800 text-slate-300 line-through decoration-slate-500/70">${fmtVal(item.oldStart)}</span>
+                  <span class="text-violet-400 font-bold">→</span>
+                  <span class="px-2 py-0.5 rounded-md bg-violet-500/20 text-violet-200 border border-violet-500/40 font-semibold">${fmtVal(item.newStart)}</span>
+                </div>
+              `);
+            }
+            if ((item.oldEnd || "") !== (item.newEnd || "")) {
+              diffLines.push(`
+                <div class="flex flex-wrap items-center gap-1.5 text-xs">
+                  <span class="text-slate-400 font-medium">預定完成：</span>
+                  <span class="px-2 py-0.5 rounded-md bg-slate-800 text-slate-300 line-through decoration-slate-500/70">${fmtVal(item.oldEnd)}</span>
+                  <span class="text-violet-400 font-bold">→</span>
+                  <span class="px-2 py-0.5 rounded-md bg-violet-500/20 text-violet-200 border border-violet-500/40 font-semibold">${fmtVal(item.newEnd)}</span>
+                </div>
+              `);
+            }
+          }
+
+          return `
+            <div class="bg-slate-900/90 border border-slate-800 rounded-2xl p-3.5 sm:p-4 flex flex-col gap-2">
+              <div class="flex flex-wrap items-center justify-between gap-2 pb-2 border-b border-slate-800/80">
+                <div class="flex items-center gap-1.5 flex-wrap">
+                  <span class="px-2 py-0.5 rounded-lg bg-slate-800 border border-slate-700 text-xs font-bold text-white">${escapeHtml(item.floor || "")}</span>
+                  <span class="text-xs text-slate-400">${escapeHtml(item.zoneName || "")}</span>
+                  <span class="text-slate-600">‧</span>
+                  <span class="text-xs sm:text-sm font-bold text-emerald-300">${escapeHtml(item.taskName || "")}</span>
+                </div>
+                <span class="text-xs text-slate-400 tabular-nums">${escapeHtml(timeStr)}</span>
+              </div>
+              <div class="space-y-1.5">
+                ${diffLines.join("")}
+              </div>
+            </div>
+          `;
+        })
+        .join("");
+    }
+
     // =========================================================================
-    // 4. 事件委派、彈出視窗與操作互動
+    // 4. 彈出視窗與工項／備註／篩選事件處理
     // =========================================================================
     function openModal(id) {
       const el = document.getElementById(id);
@@ -2033,8 +2305,14 @@
       const newStart = document.getElementById("editStartInput").value.trim();
       const newEnd = isHandover ? "" : document.getElementById("editEndInput").value.trim();
 
+      const zoneObj = state.meta.zones.find((z) => z.id === zone);
+      const taskMeta = zoneObj?.tasks.find((t) => t.id === task);
       const taskObj = state.floorsData[floor]?.zones?.[zone]?.tasks?.[task];
       if (!taskObj) return;
+
+      const oldStart = String(taskObj.start || "").trim();
+      const oldEnd = String(taskObj.end || "").trim();
+      const changed = oldStart !== newStart || oldEnd !== newEnd;
 
       taskObj.start = newStart;
       taskObj.end = newEnd;
@@ -2044,6 +2322,21 @@
       updateSingleTaskUI(floor, zone, task);
 
       await persistTaskField(floor, zone, task, { start: newStart, end: newEnd });
+      if (changed) {
+        await addHistoryLog({
+          actionType: "schedule_edit",
+          floor,
+          zoneId: zone,
+          zoneName: zoneObj?.name || "",
+          taskId: task,
+          taskName: taskMeta?.name || "",
+          isHandover,
+          oldStart,
+          oldEnd,
+          newStart,
+          newEnd
+        });
+      }
       showToast("時程已更新並同步", "success");
     });
 
@@ -2054,11 +2347,16 @@
       renderSitePhotosPanel();
     });
 
-    document.getElementById("btnToggleSort")?.addEventListener("click", () => {
-      state.sortDesc = !state.sortDesc;
+    document.getElementById("floorSortSelect")?.addEventListener("change", (e) => {
+      state.sortDesc = e.target.value === "desc";
       renderFloorJumpSelect();
       renderFloors();
       renderSitePhotosPanel();
+    });
+
+    document.getElementById("historySearchInput")?.addEventListener("input", (e) => {
+      state.historySearchText = e.target.value || "";
+      renderHistoryLogPanel();
     });
 
     document.getElementById("btnAddTask")?.addEventListener("click", () => {
@@ -2827,17 +3125,8 @@
           parsedByZone[zoneId] = zoneFloorMap;
         });
 
-        const floorRank = (f) => {
-          const b = f.match(/^B(\d+)$/i);
-          if (b) return -parseInt(b[1], 10);
-          const n = f.match(/^(\d+)F$/i);
-          if (n) return parseInt(n[1], 10);
-          if (/^R/i.test(f)) return 999;
-          return 500;
-        };
-
         const finalFloors = allFloorSet.size > 0
-          ? Array.from(allFloorSet).sort((a, b) => floorRank(a) - floorRank(b))
+          ? Array.from(allFloorSet).sort((a, b) => getFloorRank(a) - getFloorRank(b))
           : [...DEFAULT_FLOORS];
 
         const newFloorsData = {};
@@ -2870,6 +3159,11 @@
 
         renderAll();
         await persistAllToCloud();
+        await addHistoryLog({
+          actionType: "excel_import",
+          fileName: file.name,
+          summary: `透過 Excel 匯入更新 ${newZones.length} 個區域、${finalFloors.length} 個樓層之工項與時程`
+        });
         showToast(`匯入成功！共載入 ${newZones.length} 個區域、${finalFloors.length} 個樓層`, "success");
       } catch (err) {
         console.error("Excel 匯入失敗:", err);
@@ -2882,6 +3176,7 @@
         showToast("正在產生 Excel 檔案...", "info");
         const XLSX = await ensureXLSXLoaded();
         const wb = XLSX.utils.book_new();
+        const ascFloors = getAscendingFloors();
 
         state.meta.zones.forEach((z) => {
           const row1 = ["樓層"];
@@ -2909,7 +3204,7 @@
           merges.push({ s: { r: 0, c: colPtr }, e: { r: 1, c: colPtr } });
 
           const sheetRows = [row1, row2];
-          state.meta.floors.forEach((f) => {
+          ascFloors.forEach((f) => {
             const zData = state.floorsData[f]?.zones?.[z.id] || { tasks: {}, remark: "" };
             const line = [f];
             z.tasks.forEach((t) => {
