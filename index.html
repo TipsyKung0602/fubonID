@@ -314,12 +314,12 @@
 
   <!-- ==================== 主內容區：獨立三周進度分頁 + 現場照片分頁 + 歷程記錄分頁 + 各樓層進度卡片 ==================== -->
   <main class="flex-1 max-w-[1600px] w-full mx-auto px-3 sm:px-6 py-4 sm:py-6 space-y-4">
-    <!-- 第一分頁：獨立三周進度總覽（上周、本周、下周，清楚列出區域、樓層、工項） -->
+    <!-- 第一分頁：獨立三周進度總覽（上周、本周、下周、全部未完成，清楚列出區域、樓層、工項） -->
     <section id="threeWeekPanel" class="bg-slate-900/90 border border-slate-800 rounded-2xl shadow-lg overflow-hidden">
       <div class="px-4 py-3 bg-slate-800/50 border-b border-slate-800 flex flex-wrap items-center justify-between gap-2">
         <div class="flex items-center gap-2">
           <span class="w-2.5 h-2.5 rounded-full bg-amber-400"></span>
-          <h2 class="text-sm sm:text-base font-bold text-white tracking-wide">三周進度總覽（上周 ‧ 本周 ‧ 下周）</h2>
+          <h2 class="text-sm sm:text-base font-bold text-white tracking-wide">三周進度總覽（上周 ‧ 本周 ‧ 下周 ‧ 全部未完成）</h2>
         </div>
         <div class="flex items-center gap-2.5 flex-wrap">
           <button
@@ -335,6 +335,9 @@
       </div>
       <div id="threeWeekGrid" class="p-3 sm:p-4 grid grid-cols-1 md:grid-cols-3 gap-3 sm:gap-4">
         <!-- 由 JS 動態產生上周、本周、下周卡片 -->
+      </div>
+      <div id="threeWeekOverdueWrap" class="px-3 sm:px-4 pb-3 sm:pb-4">
+        <!-- 由 JS 動態產生最下方「全部未完成（已逾期）」卡片 -->
       </div>
     </section>
 
@@ -844,6 +847,12 @@
       historySearchText: "",
       clientIp: "",
       threeWeekOnlyIncomplete: false,
+      threeWeekTaskFilters: {
+        last: "ALL",
+        current: "ALL",
+        next: "ALL",
+        overdue: "ALL"
+      },
       activeZoneFilter: "THREE_WEEK",
       floorFilter: "ALL",
       sortDesc: false,
@@ -1642,7 +1651,8 @@
       const buckets = {
         last: [],
         current: [],
-        next: []
+        next: [],
+        overdue: []
       };
 
       const checkOverlap = (tStart, tEnd, range) => tStart <= range.end && tEnd >= range.start;
@@ -1663,21 +1673,27 @@
             if (rangeStart > rangeEnd) [rangeStart, rangeEnd] = [rangeEnd, rangeStart];
 
             const effEnd = new Date(rangeEnd.getFullYear(), rangeEnd.getMonth(), rangeEnd.getDate(), 23, 59, 59, 999);
+            const overdue = isTaskOverdue(t, tData, now);
+            const itemObj = {
+              zoneId: z.id,
+              zoneName: z.name,
+              floor: f,
+              taskName: t.name,
+              start: String(tData.start || "").trim(),
+              end: String(tData.end || "").trim(),
+              completed: Boolean(tData.completed),
+              overdue
+            };
 
             ["last", "current", "next"].forEach((key) => {
               if (checkOverlap(rangeStart, effEnd, ranges[key])) {
-                buckets[key].push({
-                  zoneId: z.id,
-                  zoneName: z.name,
-                  floor: f,
-                  taskName: t.name,
-                  start: String(tData.start || "").trim(),
-                  end: String(tData.end || "").trim(),
-                  completed: Boolean(tData.completed),
-                  overdue: isTaskOverdue(t, tData, now)
-                });
+                buckets[key].push(itemObj);
               }
             });
+
+            if (overdue) {
+              buckets.overdue.push(itemObj);
+            }
           });
         });
       });
@@ -1688,7 +1704,8 @@
     function renderThreeWeekPanel() {
       const panel = document.getElementById("threeWeekPanel");
       const grid = document.getElementById("threeWeekGrid");
-      if (!panel || !grid) return;
+      const overdueWrap = document.getElementById("threeWeekOverdueWrap");
+      if (!panel || !grid || !overdueWrap) return;
 
       const isThreeWeekTab = state.activeZoneFilter === "THREE_WEEK";
       panel.classList.toggle("hidden", !isThreeWeekTab);
@@ -1707,6 +1724,117 @@
       }
 
       const { ranges, buckets } = getThreeWeekScheduleItems("ALL");
+
+      // 依系統定義順序彙整所有工項名稱，供各框架下拉選單排序
+      const orderedTaskNames = [];
+      state.meta.zones.forEach((z) => {
+        z.tasks.forEach((t) => {
+          if (t.name && !orderedTaskNames.includes(t.name)) {
+            orderedTaskNames.push(t.name);
+          }
+        });
+      });
+
+      const buildItemHtml = (item) => {
+        const chipCls = item.completed
+          ? "bg-emerald-500/15 border-emerald-500/40 text-emerald-100 hover:bg-emerald-500/25"
+          : "bg-slate-900/90 border-slate-700/80 text-slate-200 hover:bg-slate-800";
+        const dateRangeText = item.start && item.end
+          ? `${item.start} ~ ${item.end}`
+          : (item.start || item.end || "");
+        return `
+          <button
+            type="button"
+            data-jump-floor="${escapeHtml(item.floor)}"
+            data-jump-zone="${escapeHtml(item.zoneId)}"
+            class="w-full text-left px-3 py-2 rounded-xl border text-xs flex items-center justify-between gap-2 transition cursor-pointer ${chipCls}"
+          >
+            <div class="min-w-0 flex-1">
+              <div class="truncate">
+                <span class="text-slate-400">${escapeHtml(item.zoneName)}</span>
+                <span class="mx-1 text-slate-600">‧</span>
+                <span class="font-bold text-white">${escapeHtml(item.floor)}</span>
+                <span class="mx-1 text-slate-600">‧</span>
+                <span class="font-semibold">${escapeHtml(item.taskName)}</span>
+              </div>
+              ${dateRangeText ? `<div class="text-[11px] mt-0.5 tabular-nums ${item.overdue ? "overdue-glow" : "text-slate-400"}">${escapeHtml(dateRangeText)}</div>` : ""}
+            </div>
+            ${item.completed
+              ? `<span class="px-1.5 py-0.5 rounded-md bg-emerald-500/20 text-[10px] text-emerald-300 font-semibold shrink-0">已完成</span>`
+              : `<span class="px-1.5 py-0.5 rounded-md bg-slate-800 text-[10px] text-slate-400 shrink-0">未完成</span>`}
+          </button>
+        `;
+      };
+
+      const renderBucketCard = (col, baseItems, subtitleText, isOverdueCard = false) => {
+        const countsByTask = {};
+        baseItems.forEach((it) => {
+          countsByTask[it.taskName] = (countsByTask[it.taskName] || 0) + 1;
+        });
+
+        const selectedTask = state.threeWeekTaskFilters[col.key] || "ALL";
+        const taskOptionNames = orderedTaskNames.filter((name) => countsByTask[name] > 0);
+        Object.keys(countsByTask).forEach((name) => {
+          if (!taskOptionNames.includes(name)) taskOptionNames.push(name);
+        });
+        if (selectedTask !== "ALL" && !taskOptionNames.includes(selectedTask)) {
+          taskOptionNames.push(selectedTask);
+        }
+
+        const items = selectedTask === "ALL"
+          ? baseItems
+          : baseItems.filter((it) => it.taskName === selectedTask);
+
+        const countLabel = isOverdueCard
+          ? `已逾期 ${items.length} 項`
+          : (state.threeWeekOnlyIncomplete ? `未完成 ${items.length} 項` : `${items.length} 項`);
+
+        const emptyLabel = selectedTask !== "ALL"
+          ? `「${selectedTask}」無符合工項`
+          : (isOverdueCard
+              ? "目前沒有已逾期且未完成的工項"
+              : (state.threeWeekOnlyIncomplete ? "無未完成工項" : "無排程工項"));
+
+        const optionsHtml =
+          `<option value="ALL" ${selectedTask === "ALL" ? "selected" : ""}>全部工項 (${baseItems.length})</option>` +
+          taskOptionNames
+            .map((name) => {
+              const cnt = countsByTask[name] || 0;
+              return `<option value="${escapeHtml(name)}" ${selectedTask === name ? "selected" : ""}>${escapeHtml(name)} (${cnt})</option>`;
+            })
+            .join("");
+
+        const listContainerClass = isOverdueCard
+          ? "grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-2"
+          : "space-y-2";
+
+        const itemsHtml = items.length > 0
+          ? `<div class="${listContainerClass}">${items.map(buildItemHtml).join("")}</div>`
+          : `<div class="text-xs text-slate-500 py-8 text-center">${escapeHtml(emptyLabel)}</div>`;
+
+        return `
+          <div class="rounded-xl border p-3 flex flex-col ${col.accent}">
+            <div class="flex flex-wrap items-center justify-between gap-2 mb-2.5 pb-2 border-b border-slate-800/80">
+              <div class="flex items-center gap-2 min-w-0">
+                <span class="px-2.5 py-0.5 rounded-lg text-xs sm:text-sm font-bold shrink-0 ${col.badge}">${escapeHtml(col.title)}</span>
+                <span class="text-xs text-slate-400 tabular-nums truncate">${escapeHtml(subtitleText)}</span>
+              </div>
+              <div class="flex items-center gap-2 shrink-0">
+                <select
+                  data-threeweek-filter="${escapeHtml(col.key)}"
+                  aria-label="${escapeHtml(col.title)} 工項篩選"
+                  class="bg-slate-900/90 text-slate-200 text-xs rounded-lg border border-slate-700 px-2 py-1 focus:outline-none focus:ring-1 focus:ring-amber-400 cursor-pointer max-w-[148px]"
+                >
+                  ${optionsHtml}
+                </select>
+                <span class="text-xs font-medium text-slate-400 tabular-nums shrink-0">${escapeHtml(countLabel)}</span>
+              </div>
+            </div>
+            ${itemsHtml}
+          </div>
+        `;
+      };
+
       const cols = [
         { key: "last", title: "上周", accent: "border-slate-700/90 bg-slate-950/60", badge: "bg-slate-800 text-slate-200" },
         { key: "current", title: "本周", accent: "border-amber-500/45 bg-amber-950/15", badge: "bg-amber-500/20 text-amber-300" },
@@ -1715,69 +1843,31 @@
 
       grid.innerHTML = cols
         .map((col) => {
-          const allItems = buckets[col.key];
-          const items = state.threeWeekOnlyIncomplete
-            ? allItems.filter((item) => !item.completed)
-            : allItems;
-          const rangeText = ranges[col.key].label;
-          const countLabel = state.threeWeekOnlyIncomplete
-            ? `未完成 ${items.length} 項`
-            : `${items.length} 項`;
-          const emptyLabel = state.threeWeekOnlyIncomplete ? "無未完成工項" : "無排程工項";
-
-          const itemsHtml = items.length > 0
-            ? items
-                .map((item) => {
-                  const chipCls = item.completed
-                    ? "bg-emerald-500/15 border-emerald-500/40 text-emerald-100 hover:bg-emerald-500/25"
-                    : "bg-slate-900/90 border-slate-700/80 text-slate-200 hover:bg-slate-800";
-                  const dateRangeText = item.start && item.end
-                    ? `${item.start} ~ ${item.end}`
-                    : (item.start || item.end || "");
-                  return `
-                    <button
-                      type="button"
-                      data-jump-floor="${escapeHtml(item.floor)}"
-                      data-jump-zone="${escapeHtml(item.zoneId)}"
-                      class="w-full text-left px-3 py-2 rounded-xl border text-xs flex items-center justify-between gap-2 transition cursor-pointer ${chipCls}"
-                    >
-                      <div class="min-w-0 flex-1">
-                        <div class="truncate">
-                          <span class="text-slate-400">${escapeHtml(item.zoneName)}</span>
-                          <span class="mx-1 text-slate-600">‧</span>
-                          <span class="font-bold text-white">${escapeHtml(item.floor)}</span>
-                          <span class="mx-1 text-slate-600">‧</span>
-                          <span class="font-semibold">${escapeHtml(item.taskName)}</span>
-                        </div>
-                        ${dateRangeText ? `<div class="text-[11px] mt-0.5 tabular-nums ${item.overdue ? "overdue-glow" : "text-slate-400"}">${escapeHtml(dateRangeText)}</div>` : ""}
-                      </div>
-                      ${item.completed
-                        ? `<span class="px-1.5 py-0.5 rounded-md bg-emerald-500/20 text-[10px] text-emerald-300 font-semibold shrink-0">已完成</span>`
-                        : `<span class="px-1.5 py-0.5 rounded-md bg-slate-800 text-[10px] text-slate-400 shrink-0">未完成</span>`}
-                    </button>
-                  `;
-                })
-                .join("")
-            : `<div class="text-xs text-slate-500 py-8 text-center">${emptyLabel}</div>`;
-
-          return `
-            <div class="rounded-xl border p-3 flex flex-col ${col.accent}">
-              <div class="flex items-center justify-between gap-2 mb-2.5 pb-2 border-b border-slate-800/80">
-                <div class="flex items-center gap-2">
-                  <span class="px-2.5 py-0.5 rounded-lg text-xs sm:text-sm font-bold ${col.badge}">${col.title}</span>
-                  <span class="text-xs text-slate-400 tabular-nums">${escapeHtml(rangeText)}</span>
-                </div>
-                <span class="text-xs font-medium text-slate-400 tabular-nums">${countLabel}</span>
-              </div>
-              <div class="space-y-2">
-                ${itemsHtml}
-              </div>
-            </div>
-          `;
+          const baseItems = state.threeWeekOnlyIncomplete
+            ? buckets[col.key].filter((item) => !item.completed)
+            : buckets[col.key];
+          return renderBucketCard(col, baseItems, ranges[col.key].label, false);
         })
         .join("");
 
-      grid.querySelectorAll("[data-jump-floor]").forEach((btn) => {
+      const overdueCol = {
+        key: "overdue",
+        title: "全部未完成",
+        accent: "border-rose-500/45 bg-rose-950/15",
+        badge: "bg-rose-500/20 text-rose-300"
+      };
+      overdueWrap.innerHTML = renderBucketCard(overdueCol, buckets.overdue, "所有已過期且未完成之工項", true);
+
+      panel.querySelectorAll("[data-threeweek-filter]").forEach((sel) => {
+        sel.addEventListener("change", (e) => {
+          const key = sel.dataset.threeweekFilter;
+          if (!key) return;
+          state.threeWeekTaskFilters[key] = e.target.value || "ALL";
+          renderThreeWeekPanel();
+        });
+      });
+
+      panel.querySelectorAll("[data-jump-floor]").forEach((btn) => {
         btn.addEventListener("click", () => {
           const targetFloor = btn.dataset.jumpFloor;
           const targetZone = btn.dataset.jumpZone;
