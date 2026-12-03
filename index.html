@@ -187,8 +187,9 @@
 <body class="bg-slate-950 text-slate-100 font-sans antialiased min-h-screen flex flex-col selection:bg-emerald-500/30 selection:text-emerald-200">
 
   <!-- ==================== 頂部固定導覽與統計列 ==================== -->
-  <header class="sticky top-0 z-30 bg-slate-900/95 backdrop-blur-md border-b border-slate-800 shadow-lg">
-    <div class="max-w-[1600px] mx-auto px-3 sm:px-6 py-3">
+  <header id="mainHeader" class="sticky top-0 z-30 bg-slate-900/95 backdrop-blur-md border-b border-slate-800 shadow-lg">
+    <!-- 展開模式：完整標題、按鈕、分頁與進度列 -->
+    <div id="headerFullContent" class="max-w-[1600px] mx-auto px-3 sm:px-6 pt-3 pb-2">
       <!-- 第一列：標題、同步狀態、主要操作按鈕 -->
       <div class="flex flex-wrap items-center justify-between gap-3">
         <div class="flex items-center gap-3">
@@ -271,6 +272,42 @@
             </select>
           </div>
         </div>
+      </div>
+
+      <!-- 收合置頂區塊按鈕 -->
+      <div class="mt-2 flex justify-center">
+        <button
+          type="button"
+          id="btnCollapseHeader"
+          class="inline-flex items-center gap-1.5 px-4 py-0.5 rounded-full bg-slate-800/90 hover:bg-slate-700 text-slate-300 hover:text-white border border-slate-700/90 text-[11px] font-medium transition cursor-pointer"
+          title="暫時收合頂部工具列，讓下方頁面更大"
+        >
+          <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 15l7-7 7 7" />
+          </svg>
+          <span>收合頂部列</span>
+        </button>
+      </div>
+    </div>
+
+    <!-- 收合模式：極窄單行狀態列，點擊即可展開 -->
+    <div id="headerCollapsedBar" class="hidden max-w-[1600px] mx-auto px-3 sm:px-6 py-1.5 cursor-pointer select-none hover:bg-slate-800/70 transition" title="點擊展開頂部工具列">
+      <div class="flex items-center justify-between gap-2">
+        <div class="flex items-center gap-2 min-w-0">
+          <span id="collapsedSyncDot" class="w-2 h-2 rounded-full bg-amber-400 animate-pulse shrink-0"></span>
+          <span class="text-xs sm:text-sm font-bold text-white truncate">裝修進度管制表</span>
+          <span id="collapsedProgressText" class="text-xs font-semibold text-emerald-400 tabular-nums shrink-0">0% (0/0)</span>
+        </div>
+        <button
+          type="button"
+          id="btnExpandHeader"
+          class="inline-flex items-center gap-1 px-3 py-0.5 rounded-full bg-emerald-600/20 hover:bg-emerald-600/35 text-emerald-300 border border-emerald-500/40 text-[11px] font-semibold shrink-0 transition cursor-pointer"
+        >
+          <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7" />
+          </svg>
+          <span>展開頂部列</span>
+        </button>
       </div>
     </div>
   </header>
@@ -812,6 +849,7 @@
       sortDesc: false,
       activeFloorPlanFloor: null,
       floorPlanZoom: 100,
+      headerCollapsed: false,
       cloudEnabled: false,
       cloudReady: false
     };
@@ -914,19 +952,10 @@
       const style = map[status] || map.offline;
       badge.className = `inline-flex items-center gap-1.5 px-2.5 py-0.5 text-xs font-medium rounded-full border ${style.wrap}`;
       badge.innerHTML = `<span class="w-2 h-2 rounded-full ${style.dot}"></span>${escapeHtml(text)}`;
-    }
 
-    function saveLocalCache() {
-      try {
-        localStorage.setItem(
-          LOCAL_STORAGE_KEY,
-          JSON.stringify({
-            meta: state.meta,
-            floorsData: state.floorsData
-          })
-        );
-      } catch (e) {
-        console.warn("本機快取寫入失敗:", e);
+      const collapsedDot = document.getElementById("collapsedSyncDot");
+      if (collapsedDot) {
+        collapsedDot.className = `w-2 h-2 rounded-full shrink-0 ${style.dot}`;
       }
     }
 
@@ -945,6 +974,20 @@
         console.warn("讀取本機快取失敗:", e);
       }
       return false;
+    }
+
+    function saveLocalCache() {
+      try {
+        localStorage.setItem(
+          LOCAL_STORAGE_KEY,
+          JSON.stringify({
+            meta: state.meta,
+            floorsData: state.floorsData
+          })
+        );
+      } catch (e) {
+        console.warn("寫入本機快取失敗:", e);
+      }
     }
 
     function saveLocalFloorPlan(floorName, planObj) {
@@ -1872,8 +1915,10 @@
 
       const bar = document.getElementById("overallProgressBar");
       const txt = document.getElementById("overallProgressText");
+      const collapsedTxt = document.getElementById("collapsedProgressText");
       if (bar) bar.style.width = `${pct}%`;
       if (txt) txt.textContent = `${pct}% (${done}/${total})`;
+      if (collapsedTxt) collapsedTxt.textContent = `${pct}% (${done}/${total})`;
     }
 
     function buildTaskCardHtml(floorName, zoneId, task, taskData) {
@@ -2640,6 +2685,21 @@
       el.classList.remove("flex");
     }
 
+    function setHeaderCollapsed(collapsed) {
+      state.headerCollapsed = Boolean(collapsed);
+      const fullEl = document.getElementById("headerFullContent");
+      const barEl = document.getElementById("headerCollapsedBar");
+      if (fullEl) fullEl.classList.toggle("hidden", state.headerCollapsed);
+      if (barEl) barEl.classList.toggle("hidden", !state.headerCollapsed);
+    }
+
+    document.getElementById("btnCollapseHeader")?.addEventListener("click", () => {
+      setHeaderCollapsed(true);
+    });
+    document.getElementById("headerCollapsedBar")?.addEventListener("click", () => {
+      setHeaderCollapsed(false);
+    });
+
     const floorsContainerEl = document.getElementById("floorsContainer");
     floorsContainerEl?.addEventListener("click", async (e) => {
       const btn = e.target.closest("[data-action]");
@@ -2653,9 +2713,11 @@
         const taskObj = state.floorsData[floor]?.zones?.[zone]?.tasks?.[task];
         if (!taskObj) return;
 
-        taskObj.completed = !taskObj.completed;
+        const nextCompleted = !Boolean(taskObj.completed);
+        taskObj.completed = nextCompleted;
         updateSingleTaskUI(floor, zone, task);
-        await persistTaskField(floor, zone, task, { completed: taskObj.completed });
+
+        await persistTaskField(floor, zone, task, { completed: nextCompleted });
         await addHistoryLog({
           actionType: "toggle_task",
           floor,
@@ -2663,7 +2725,7 @@
           zoneName: zoneObj?.name || "",
           taskId: task,
           taskName: taskMeta?.name || "",
-          completed: taskObj.completed
+          completed: nextCompleted
         });
       } else if (action === "edit-schedule") {
         const { floor, zone, task } = btn.dataset;
