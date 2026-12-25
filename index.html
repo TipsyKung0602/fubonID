@@ -36,7 +36,7 @@ main{flex:1;min-height:0;display:flex;flex-direction:column}
 <nav role="tablist"><button id="tab-week" role="tab">三週進度表</button><button id="tab-board" role="tab">現場管制表</button><button id="tab-floor" role="tab">單樓層</button><button id="tab-photos" role="tab">現況照片</button></nav>
 
 <style>
-.wf{display:flex;flex-wrap:wrap;gap:6px;padding:8px 14px 0}.wf select{flex:1 1 110px;max-width:260px;padding:6px 8px;text-overflow:ellipsis}.wf button{flex:none}
+.wf{display:flex;flex-wrap:wrap;gap:6px;padding:8px 14px 0}.wf select{flex:1 1 104px;max-width:260px;padding:6px 8px;text-overflow:ellipsis}.wf button{flex:none}
 #wTabs{padding:8px 14px}#wTabs .chip{padding:4px 11px}#wTabs .hot b{color:var(--late)}#wTabs .hot[aria-pressed=true] b{color:inherit}
 #wk{flex:1;min-height:0;display:flex;overflow-x:auto;overflow-y:hidden;scroll-snap-type:x mandatory;border-top:1px solid var(--line);scrollbar-width:none}
 .wp{flex:0 0 100%;scroll-snap-align:start;scroll-snap-stop:always;overflow-y:auto;overscroll-behavior-y:contain;padding:0 10px 24px;border-right:1px solid var(--line);--nw:86px}
@@ -55,7 +55,7 @@ main{flex:1;min-height:0;display:flex;flex-direction:column}
 @media(horizontal-viewport-segments:2){#wk{gap:calc(env(viewport-segment-left 1 0) - env(viewport-segment-right 0 0))}.wp{flex-basis:env(viewport-segment-width 0 0);--nw:86px}#wTabs{display:flex}}
 </style>
 <main id="week" role="tabpanel" hidden>
-<div class="wf"><select id="wZ" aria-label="篩選區域"></select><select id="wT" aria-label="篩選工項"></select><button class="chip" id="wU">只看未完成</button><button id="wC">清除篩選</button></div>
+<div class="wf"><select id="wF" aria-label="篩選樓層"></select><select id="wZ" aria-label="篩選區域"></select><select id="wT" aria-label="篩選工項"></select><button class="chip" id="wU">只看未完成</button><button id="wC">清除篩選</button></div>
 <div class="tools" id="wTabs" aria-label="跳到"></div><div id="wk"></div>
 </main>
 
@@ -135,7 +135,7 @@ dialog h2{margin:0 0 4px;font-size:20px;line-height:1.25}dialog p{margin:0 0 10p
    資料存在 Firebase，不在這個檔案裡。更新版本時只要覆蓋 index.html，已登記的進度、備註與照片都會保留。
    不可更改：DATA_ROOT、樓層編號、工項代碼（a1、b3…）。它們是對應舊資料的鑰匙；新增工項請用沒用過的代碼。
    c5、c6（廁所C區清潔、點交）自 V2.3 起歸在「整層點交」，代碼沿用。 */
-const APP_VERSION='2.3', PLAN_VERSION='1224 R4';
+const APP_VERSION='2.4', PLAN_VERSION='1224 R4';
 const DATA_ROOT='main', ROOT=['siteProgress',DATA_ROOT];
 const firebaseConfig={
   apiKey:"AIzaSyBtc-oF__C1fDaw3ns_BeCIB534TVf1L3Y",
@@ -165,7 +165,7 @@ const days=(a,b)=>Math.round((new Date(b+'T00:00')-new Date(a+'T00:00'))/864e5);
 const isD=s=>typeof s=='string'&&/^\d{4}-\d\d-\d\d$/.test(s);
 
 /* ---------- 狀態 ---------- */
-let S={view:'board',zone:innerWidth<700?0:-1,floor:1,all:false,filter:'',cat:'',wz:-1,wt:'',wu:false};
+let S={view:'board',zone:innerWidth<700?0:-1,floor:1,all:false,filter:'',cat:'',wf:0,wz:-1,wt:'',wu:false};
 try{Object.assign(S,JSON.parse(ls('ui')||'{}'))}catch(e){}
 S.filter='';if(ls('ver')!=APP_VERSION){S.view='week';ls('ver',APP_VERSION)}
 let P={},db=null,F=null,live=false,netErr='';
@@ -215,7 +215,7 @@ function paintW(w){const[f,t]=w.dataset.k.split('|'),i=info(f,t),lab=f+'樓 '+D.
 const held=new Set(); // 剛點亮的先留在畫面上，方便復原；換篩選或分頁後才收起
 function wList(k){const a=k=='late'?'':wStart(k),z=a&&plus(a,6),o=[];
  for(const t of D.tasks){if(S.wz>=0&&t[1]!=S.wz||S.wt&&t[2]!=S.wt)continue;
-  for(const f of FL){const i=info(f,t[0]),s=i.s||i.e,e=i.e||i.s,h=held.has(f+'|'+t[0]);if(!s||i.na)continue;
+  for(const f of FL){if(S.wf&&f!=S.wf)continue;const i=info(f,t[0]),s=i.s||i.e,e=i.e||i.s,h=held.has(f+'|'+t[0]);if(!s||i.na)continue;
    if(k=='late'?i.k=='late'||h&&i.done&&e<iso(new Date()):s<=z&&e>=a&&(!S.wu||!i.done||h))o.push({f,t:t[0],z:t[1],s,e,done:i.done})}}
  return o.sort((x,y)=>x.z-y.z||(x.e<y.e?-1:x.e>y.e?1:x.f-y.f))}
 let wSig='';
@@ -224,22 +224,24 @@ function wCount(){for(const k in WN){const L=wList(k),u=L.filter(x=>!x.done).len
 function week(hold){keep();
  if(!hold)held.clear();
  const zs=[[-1,'全部區域'],...D.zones.map((z,i)=>[i,z])],ns=[...new Set(D.tasks.filter(t=>S.wz<0||t[1]==S.wz).map(t=>t[2]))];if(S.wt&&!ns.includes(S.wt))S.wt='';
+ if(!FL.includes(S.wf))S.wf=0;
+ $('wF').replaceChildren(el('option',{value:0,textContent:'全部樓層'}),...FL.map(f=>el('option',{value:f,textContent:f+' 樓'})));$('wF').value=S.wf;
  $('wZ').replaceChildren(...zs.map(([v,n])=>el('option',{value:v,textContent:n})));$('wZ').value=S.wz;
  $('wT').replaceChildren(el('option',{value:'',textContent:'全部工項'}),...ns.map(n=>el('option',{value:n,textContent:n})));$('wT').value=S.wt;
- $('wU').setAttribute('aria-pressed',S.wu);$('wC').hidden=S.wz<0&&!S.wt&&!S.wu;
+ $('wU').setAttribute('aria-pressed',S.wu);$('wC').hidden=!S.wf&&S.wz<0&&!S.wt&&!S.wu;
  const top={},x=$('wk').scrollLeft,first=!$('wk').firstChild;for(const p of $('wk').children)top[p.id]=p.scrollTop;const now=iso(new Date());
  $('wTabs').replaceChildren(...Object.entries(WN).map(([k,n])=>{const b=el('button',{className:'chip'+(k=='late'?' hot':'')},k=='late'?'逾期':n,el('b',{id:'wb-'+k}));b.dataset.p=k;b.onclick=()=>goP(k,true);return b}));
  $('wk').replaceChildren(...Object.entries(WN).map(([k,n])=>{const a=k=='late'?'':wStart(k),L=wList(k),h=el('header',{},el('h2',{},n,a?el('b',{textContent:md(a)+' – '+md(plus(a,6))}):null,el('small',{id:'wn-'+k})));
   if(a)h.append(el('div',{className:'dy'},...[...'一二三四五六日'].map((c,j)=>{const d=plus(a,j);return el('div',{className:d==now?'td':''},el('span',{textContent:c}),el('span',{textContent:+d.slice(8)}))})));
   const p=el('section',{className:'wp'+(a?'':' od'),id:'wp-'+k},h);let g=-1;
   for(const it of L){if(it.z!=g){g=it.z;p.append(el('h3',{style:'background:'+HUE[g]},D.zones[g],el('b',{textContent:L.filter(q=>q.z==g).length})))}p.append(cellBox(it.f,it.t,2,a))}
-  if(!L.length)p.append(el('p',{className:'empty',style:'padding:14px 4px',textContent:k=='late'?'沒有逾期未完成的工項。':S.wz>=0||S.wt||S.wu?'這一週沒有符合篩選的工項。':'這一週沒有排定的工項。'}));return p}));
+  if(!L.length)p.append(el('p',{className:'empty',style:'padding:14px 4px',textContent:k=='late'?'沒有逾期未完成的工項。':S.wf||S.wz>=0||S.wt||S.wu?'這一週沒有符合篩選的工項。':'這一週沒有排定的工項。'}));return p}));
  for(const p of $('wk').children)if(hold)p.scrollTop=top[p.id]||0;
  wCount();wSig=sigOf();if(first)goP('this');else{$('wk').scrollLeft=x;mark()}}
 function goP(k,smooth){const w=$('wk'),p=$('wp-'+k);w.scrollTo({left:p.offsetLeft-w.offsetLeft,behavior:smooth&&!matchMedia('(prefers-reduced-motion:reduce)').matches?'smooth':'instant'});mark()}
 function mark(){const w=$('wk'),l=w.getBoundingClientRect().left,r=w.getBoundingClientRect().right;for(const b of $('wTabs').children){const q=$('wp-'+b.dataset.p).getBoundingClientRect();b.setAttribute('aria-pressed',q.left>=l-q.width/2&&q.right<=r+q.width/2)}}
 $('wk').addEventListener('scroll',mark,{passive:true});addEventListener('resize',()=>{if(S.view=='week')mark()});
-$('wZ').onchange=e=>{S.wz=+e.target.value;week()};$('wT').onchange=e=>{S.wt=e.target.value;week()};$('wU').onclick=()=>{S.wu=!S.wu;week()};$('wC').onclick=()=>{S.wz=-1;S.wt='';S.wu=false;week()};
+$('wF').onchange=e=>{S.wf=+e.target.value;week()};$('wZ').onchange=e=>{S.wz=+e.target.value;week()};$('wT').onchange=e=>{S.wt=e.target.value;week()};$('wU').onclick=()=>{S.wu=!S.wu;week()};$('wC').onclick=()=>{S.wf=0;S.wz=-1;S.wt='';S.wu=false;week()};
 
 /* ---------- 管制表 ---------- */
 const cols=()=>D.tasks.filter(t=>S.zone<0||t[1]==S.zone).map(t=>t[0]);
