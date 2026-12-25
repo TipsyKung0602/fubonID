@@ -109,6 +109,7 @@ td{padding:4px;border-bottom:1px solid var(--line);vertical-align:top;width:var(
 #cats{padding:0 0 4px}.shot{display:flex;gap:8px;margin-bottom:10px;flex-wrap:wrap}label.pick{display:inline-flex;align-items:center;gap:8px;min-height:48px;padding:6px 18px;border-radius:6px;font-weight:700;border:2px solid var(--ink);position:relative}label.pick.main{background:var(--ink);color:var(--bg)}
 label.pick input{position:absolute;inset:0;opacity:0;width:100%;height:100%;cursor:pointer}label.pick:focus-within{outline:3px solid var(--now);outline-offset:2px}label.pick svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:2}
 .dis .shot{display:none}
+.fl .hd{display:flex;flex-wrap:wrap;align-items:center;gap:6px 10px;margin:8px 0;padding:5px 8px 5px 12px;border-radius:4px}.zone.fl h2{flex:1 1 130px;margin:0;padding:0;justify-content:flex-start;gap:12px}.fl .shot{margin:0;flex-wrap:nowrap;gap:6px}.fl label.pick,.fl label.pick.main{min-height:44px;padding:4px 11px;gap:6px;font-size:15px;background:none;color:#fff;border:1px solid #ffffffa0}.fl.np .pics{display:none}.fl.np h2{opacity:.8}.fl:not(.np){margin-bottom:18px}
 .pics{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,230px),1fr));gap:14px}.pic{border:1px solid var(--line);border-radius:6px;overflow:hidden;background:var(--bg)}
 .pic>button.im{display:block;width:100%;aspect-ratio:4/3;padding:0;border:0;border-radius:0;background:var(--off)}.pic img{width:100%;height:100%;object-fit:cover;display:block}
 .pic div{padding:8px 10px 10px}.pic time{display:block;font-size:14px;font-weight:700}.pic small{display:block;font-size:13px;color:var(--mut);margin-bottom:6px}
@@ -135,7 +136,7 @@ dialog h2{margin:0 0 4px;font-size:20px;line-height:1.25}dialog p{margin:0 0 10p
    資料存在 Firebase，不在這個檔案裡。更新版本時只要覆蓋 index.html，已登記的進度、備註與照片都會保留。
    不可更改：DATA_ROOT、樓層編號、工項代碼（a1、b3…）。它們是對應舊資料的鑰匙；新增工項請用沒用過的代碼。
    c5、c6（廁所C區清潔、點交）自 V2.3 起歸在「整層點交」，代碼沿用。 */
-const APP_VERSION='2.5', PLAN_VERSION='1224 R4';
+const APP_VERSION='2.6', PLAN_VERSION='1224 R4';
 const DATA_ROOT='main', ROOT=['siteProgress',DATA_ROOT];
 const firebaseConfig={
   apiKey:"AIzaSyBtc-oF__C1fDaw3ns_BeCIB534TVf1L3Y",
@@ -263,7 +264,7 @@ function board(){keep();
 
 /* ---------- 樓層 ---------- */
 const ratio=(f,z)=>{let n=0,d=0;for(const t of D.tasks)if(z<0||t[1]==z){const i=info(f,t[0]);if(i.k){n++;d+=i.done}}return[d,n]};
-$('fsel').append(el('option',{value:0,textContent:'全部樓層（最新照片）'}),...[...FL].reverse().map(f=>el('option',{value:f,textContent:f+' 樓'})));
+$('fsel').append(el('option',{value:0,textContent:'全部樓層'}),...[...FL].reverse().map(f=>el('option',{value:f,textContent:f+' 樓'})));
 $('tower').append(el('p',{textContent:'每扇窗是一個區域，亮起的高度是完成比例'}),...[...FL].reverse().map(f=>{const b=el('button',{},el('span',{textContent:f+'F'}),el('i',{},...D.zones.map(z=>el('u',{title:z}))),el('span'));b.dataset.f=f;b.onclick=()=>pickFloor(f);return b}));
 function tower(only){for(const b of $('tower').querySelectorAll('button')){const f=+b.dataset.f;b.setAttribute('aria-current',f==S.floor&&!(S.view=='photos'&&S.all));if(only&&f!=only)continue;
  b.querySelectorAll('u').forEach((u,z)=>{const[d,n]=ratio(f,z);u.style.setProperty('--h',n?d*100/n+'%':'0%')});const[d,n]=ratio(f,-1);b.lastChild.textContent=Math.floor(d*100/n)+'%'}}
@@ -317,28 +318,31 @@ $('frm').onsubmit=async ev=>{ev.preventDefault();if(!cur)return;if(!live)return;
 const cards=new Map(),up=new Map(),drafts={};let off=null,sub='',docs=[],ready=false,perr='';
 const ICON='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7h4l2-3h6l2 3h4v13H3z"/><circle cx="12" cy="13" r="4"/></svg>',ICON2='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 4h18v16H3zM3 17l6-6 5 5 3-3 4 4"/><circle cx="16" cy="8.500" r="1.500"/></svg>';
 const catN=k=>(CAT.find(c=>c[0]==k)||CAT[0])[1];
-const pick=(z,main)=>{const i=el('input',{type:'file',accept:'image/*',id:'up-'+z+(main?'-cam':'-lib')});if(main)i.setAttribute('capture','environment');else i.multiple=true;i.setAttribute('aria-label',catN(z)+(main?' 拍照上傳':' 從相簿選取'));
- i.onchange=()=>{for(const file of i.files)begin(z,file);i.value=''};const l=el('label',{className:'pick'+(main?' main':'')});l.innerHTML=main?ICON:ICON2;l.append(main?'拍照上傳':'從相簿選',i);return l};
+const pick=(z,main,f)=>{const i=el('input',{type:'file',accept:'image/*',id:'up-'+z+(main?'-cam':'-lib')+(f?'-'+f:'')});if(main)i.setAttribute('capture','environment');else i.multiple=true;i.setAttribute('aria-label',(f?f+'樓 ':'')+catN(z)+(main?' 拍照上傳':' 從相簿選取'));
+ i.onchange=()=>{for(const file of i.files)begin(z,file,f||S.floor);i.value=''};const l=el('label',{className:'pick'+(main?' main':'')});l.innerHTML=main?ICON:ICON2;l.append(f?main?'拍照':'相簿':main?'拍照上傳':'從相簿選',i);return l};
+const catC=k=>k=='all'?'#14304f':HUE[{office:0,lobby:1,plant:4,wc:2}[k]];
+const mine=(box,p)=>{const z=CAT.some(c=>c[0]==p.z)?p.z:'all';return(!box.dataset.z||box.dataset.z==z)&&(!box.dataset.f||+box.dataset.f==p.f)};
+const picsBox=(key,z,f)=>{const b=el('div',{className:'pics',id:'px-'+key});if(z)b.dataset.z=z;if(f)b.dataset.f=f;return b};
 function photos(){
  $('cats').replaceChildren(chip('全部分類',null,!S.cat,()=>{S.cat='';keep();photos()}),...CAT.map(([k,n])=>chip(n,null,S.cat==k,()=>{S.cat=k;keep();photos()})));
  const L=CAT.filter(c=>!S.cat||c[0]==S.cat);
- $('secs').replaceChildren(...(S.all?[el('section',{className:'zone'},el('div',{className:'pics',id:'px-*'}))]:L.map(([k,n])=>el('section',{className:'zone'},el('h2',{style:'background:'+(k=='all'?'#14304f':HUE[{office:0,lobby:1,plant:4,wc:2}[k]])},S.floor+'樓 '+n,el('b',{id:'pn-'+k})),el('div',{className:'shot'},pick(k,1),pick(k)),el('div',{className:'pics',id:'px-'+k})))));
+ $('secs').replaceChildren(...(S.all&&S.cat?FL.map(f=>el('section',{className:'zone fl'},el('div',{className:'hd',style:'background:'+catC(S.cat)},el('h2',{},f+'樓 '+catN(S.cat),el('b',{id:'pn-F'+f})),el('div',{className:'shot'},pick(S.cat,1,f),pick(S.cat,0,f))),picsBox('F'+f,S.cat,f))):S.all?[el('section',{className:'zone'},picsBox('*'))]:L.map(([k,n])=>el('section',{className:'zone'},el('h2',{style:'background:'+catC(k)},S.floor+'樓 '+n,el('b',{id:'pn-'+k})),el('div',{className:'shot'},pick(k,1),pick(k)),picsBox(k,k)))));
  watch();draw()}
 const imgs=new Map();
 function getImg(id){if(!imgs.has(id)){const r=ref('photoData',id),p=F.getDocFromCache(r).catch(()=>F.getDoc(r)).then(async d=>{if(!d.exists())d=await F.getDoc(r);if(!d.exists())throw 0;return URL.createObjectURL(new Blob([d.data().b.toUint8Array()],{type:'image/jpeg'}))});p.catch(()=>imgs.delete(id));imgs.set(id,p)}return imgs.get(id)}
 const eye=new IntersectionObserver(L=>{for(const x of L)if(x.isIntersecting){eye.unobserve(x.target);x.target.load()}},{root:$('pane'),rootMargin:'300px'});
 function forget(){for(const[id,c]of cards)if(!up.has(id)){eye.unobserve(c);cards.delete(id);const p=imgs.get(id);if(p){imgs.delete(id);p.then(u=>URL.revokeObjectURL(u),()=>{})}}}
-function watch(){const k=S.all?'*':String(S.floor);if(!db||k==sub)return;sub=k;if(off)off();docs=[];ready=false;perr='';forget();
- const q=S.all?F.query(col('photos'),F.orderBy('t','desc'),F.limit(40)):F.query(col('photos'),F.where('f','==',S.floor));
+function watch(){const k=S.all?'*'+S.cat:String(S.floor);if(!db||k==sub)return;sub=k;if(off)off();docs=[];ready=false;perr='';forget();
+ const q=S.all&&S.cat?F.query(col('photos'),F.where('z','==',S.cat)):S.all?F.query(col('photos'),F.orderBy('t','desc'),F.limit(40)):F.query(col('photos'),F.where('f','==',S.floor));
  off=F.onSnapshot(q,{includeMetadataChanges:true},s=>{if(sub!=k)return;docs=s.docs.map(d=>{const v=d.data({serverTimestamps:'estimate'});return{...v,id:d.id,wait:d.metadata.hasPendingWrites,up:v.up&&v.up.toMillis?v.up.toMillis():v.t}});if(!s.metadata.fromCache||docs.length)ready=true;perr=s.metadata.fromCache&&!navigator.onLine?'目前離線，顯示這支裝置存過的照片；新照片會在連線後自動上傳。':'';draw()},e=>{perr=e.code=='permission-denied'?'照片讀不到：Firebase 規則還沒設定好。':'照片讀取中斷，請重新整理頁面。';ready=true;sub='';draw()})}
 function draw(){if(S.view!='photos')return;
- const m=perr||(!live?netErr||'連線中…':S.all?'顯示各樓層最新 40 張'+'；要上傳請先選樓層。':'');
+ const m=perr||(!live?netErr||'連線中…':S.all?S.cat?'全部樓層的'+catN(S.cat)+'，共 '+docs.length+' 張，'+new Set(docs.map(d=>d.f)).size+' 個樓層有照片。':'目前顯示各樓層最新 40 張。點上方分類，可看全部樓層的該區照片。':'');
  $('pmsg').textContent=m;$('pmsg').hidden=!m;$('secs').classList.toggle('dis',!live);
  const list=[...up.values()].filter(u=>!docs.some(d=>d.id==u.id)).filter(u=>S.all||u.f==S.floor).concat(docs).sort((a,b)=>b.t-a.t);
- for(const box of $('secs').querySelectorAll('.pics')){const z=box.id.slice(3),L=list.filter(p=>z=='*'?!S.cat||p.z==S.cat:(CAT.some(c=>c[0]==p.z)?p.z:'all')==z);
+ for(const box of $('secs').querySelectorAll('.pics')){const z=box.id.slice(3),L=list.filter(p=>mine(box,p));
   const want=L.map(card);let at=box.firstChild;for(const c of want){if(c===at)at=at.nextSibling;else box.insertBefore(c,at)}while(at){const n=at.nextSibling;at.remove();at=n}
   if(!L.length)box.append(el('p',{className:'empty',textContent:ready?'還沒有照片。':db?'讀取中…':'尚未連線。'}));
-  const n=$('pn-'+z);if(n)n.textContent=L.length?L.length+' 張':''}}
+  const n=$('pn-'+z);if(n)n.textContent=L.length?L.length+' 張':box.dataset.f&&ready?'無照片':'';const sec=box.closest('.fl');if(sec)sec.classList.toggle('np',!L.length)}}
 function card(p){let c=cards.get(p.id);if(!c){const im=el('img',{alt:'',loading:'lazy'}),ib=el('button',{className:'im',type:'button'},im),tm=el('time'),sm=el('small'),ta=el('textarea',{rows:2,maxLength:1000,placeholder:'輸入文字說明…',id:'cap-'+p.id}),st=el('span'),del=el('button',{type:'button',textContent:'刪除'}),re=el('button',{type:'button',textContent:'重試上傳',hidden:true});
   ta.setAttribute('aria-label','照片文字說明');c=el('article',{className:'pic'},ib,el('div',{},tm,sm,ta,el('footer',{},st,re,del)));Object.assign(c,{im,tm,sm,ta,st,del,re});cards.set(p.id,c);
   c.load=()=>getImg(p.id).then(u=>{if(!im.src)im.src=u},()=>{c.st.textContent='照片讀取失敗，點照片重試'});
@@ -359,7 +363,7 @@ async function shrink(file){let src;try{src=await createImageBitmap(file,{imageO
  const w=src.naturalWidth||src.width,h=src.naturalHeight||src.height;let k=Math.min(1,1600/Math.max(w,h)),q=.8,b;
  do{const c=el('canvas',{width:Math.round(w*k),height:Math.round(h*k)});c.getContext('2d').drawImage(src,0,0,c.width,c.height);b=await new Promise(r=>c.toBlob(r,'image/jpeg',q));if(!b)throw 0;k*=.85;q=Math.max(.6,q-.07)}while(b.size>7e5);
  if(src.close)src.close();return new Uint8Array(await b.arrayBuffer())}
-function begin(z,file){if(!live)return;const u={id:F.doc(col('photos')).id,f:S.floor,z,t:Date.now(),by:$('who').value.trim(),n:'',file,url:URL.createObjectURL(file),state:'up'};up.set(u.id,u);draw();send(u)}
+function begin(z,file,f){if(!live)return;const u={id:F.doc(col('photos')).id,f,z,t:Date.now(),by:$('who').value.trim(),n:'',file,url:URL.createObjectURL(file),state:'up'};up.set(u.id,u);draw();send(u)}
 let line=Promise.resolve();
 function send(u){if(!u)return;u.state='up';draw();line=line.then(async()=>{if(!up.has(u.id))return;
  try{if(!u.bytes)try{u.bytes=await shrink(u.file)}catch(e){throw{msg:'這個檔案無法讀取，請改用 JPG 或 PNG'}}
