@@ -19,7 +19,7 @@ button,select,label.pick{cursor:pointer}textarea{width:100%;resize:vertical;disp
 #app{height:100%;display:flex;flex-direction:column;padding-left:env(safe-area-inset-left,0);padding-right:env(safe-area-inset-right,0)}
 header{background:var(--bar);color:#fff;display:flex;align-items:center;gap:6px 12px;padding:calc(8px + env(safe-area-inset-top,0px)) 14px 8px}
 header h1{font-size:21px;line-height:1.15;margin:0;white-space:nowrap}header small{display:block;font-size:13px;line-height:1.3;color:#d5e2f3}
-header .t{flex:1}header input{width:108px;background:#fff;color:#14181f;border-color:#fff;min-height:40px}header button{background:none;color:#fff;border-color:#a9c0de;min-height:40px;padding:4px 12px;flex:none}header input::placeholder{color:#5b6675}
+header .t{flex:1}header input{width:108px;background:#fff;color:#14181f;border-color:#fff;min-height:40px}header input::placeholder{color:#5b6675}
 nav{display:flex;background:var(--bar)}nav button{flex:1;max-width:190px;border:0;border-radius:0;background:none;color:#d5e2f3;font-weight:700;min-height:48px;padding:4px 6px}
 nav button[aria-selected=true]{background:var(--bg);color:var(--ink)}
 main{flex:1;min-height:0;display:flex;flex-direction:column}
@@ -27,12 +27,12 @@ main{flex:1;min-height:0;display:flex;flex-direction:column}
 .chip[aria-pressed=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}.chip b{font-family:var(--num);font-size:17px;margin-left:5px}
 .note{margin:0;padding:6px 14px;font-size:14px;color:var(--mut)}
 @media(max-width:699px){nav{order:9;padding-bottom:env(safe-area-inset-bottom,0)}nav button{max-width:none}.tools{padding:6px 10px}header{padding-left:10px;padding-right:10px}}
-@media(max-width:430px){header{gap:6px}header input{width:84px;padding:6px}header button{padding:4px 8px;font-size:14px}}@media(max-width:330px){header h1{font-size:17px}header input{width:66px}}
+@media(max-width:430px){header{gap:6px}header input{width:84px;padding:6px}}@media(max-width:330px){header h1{font-size:17px}header input{width:66px}}
 @media(max-height:480px){header small{display:inline;margin-left:8px}header{padding-top:4px;padding-bottom:4px}.tools{padding-top:3px;padding-bottom:3px}nav button{min-height:44px}}
 </style></head>
 <body><div id="app">
 <header><div class="t"><h1>工地進度管控</h1><small><span id="ver"></span>　<span id="sync" role="status">連線中…</span></small></div>
-<input id="who" placeholder="回報人" aria-label="回報人姓名" autocomplete="off" maxlength="20"><button id="auth" hidden>登入登記</button></header>
+<input id="who" placeholder="回報人" aria-label="回報人姓名" autocomplete="off" maxlength="20"></header>
 <nav role="tablist"><button id="tab-board" role="tab">現場管制表</button><button id="tab-floor" role="tab">單樓層</button><button id="tab-photos" role="tab">現況照片</button></nav>
 
 <style>
@@ -103,7 +103,6 @@ dialog h2{margin:0 0 4px;font-size:20px;line-height:1.25}dialog p{margin:0 0 10p
 <dialog id="dlg"><form id="frm"><h2 id="dT"></h2><p id="dP"></p><div class="two"><label>變動後開始<input type="date" id="iS"></label><label>變動後完成<input type="date" id="iE"></label></div>
 <label>文字說明<textarea id="iN" rows="4" maxlength="1000" placeholder="變動原因、缺料、待釐清事項…"></textarea></label><p id="dE" class="bad" role="alert"></p>
 <div class="act"><button class="go" id="bSave">儲存</button><button type="button" id="bReset">清除變動日期</button><button type="button" id="bClose">取消</button></div></form></dialog>
-<dialog id="ask"><form id="askF"><h2>登入登記</h2><p>現場人員輸入共用密碼後，才能亮燈、寫備註和上傳照片。這支裝置登入一次就會記住。</p><input type="email" id="aU" autocomplete="username" hidden><label>現場密碼<input type="password" id="aP" autocomplete="current-password" required></label><p id="aE" class="bad" role="alert"></p><div class="act"><button class="go" id="aGo">登入</button><button type="button" id="aX">先查看就好</button></div></form></dialog>
 <dialog id="big"><img id="bigI" alt=""><p id="bigP"></p><div class="act"><button id="bigX">關閉</button></div></dialog>
 <div id="toast" role="status" hidden><span id="tM"></span><button id="tU">復原</button></div>
 <script type="module">
@@ -112,7 +111,6 @@ dialog h2{margin:0 0 4px;font-size:20px;line-height:1.25}dialog p{margin:0 0 10p
    不可更改：DATA_ROOT、樓層編號、工項代碼（a1、b3…）。它們是對應舊資料的鑰匙；新增工項請用沒用過的代碼。 */
 const APP_VERSION='1.0', PLAN_VERSION='1224 R4';
 const DATA_ROOT='main', ROOT=['siteProgress',DATA_ROOT];
-const STAFF_EMAIL='site@fubonid.firebaseapp.com';
 const firebaseConfig={
   apiKey:"AIzaSyBtc-oF__C1fDaw3ns_BeCIB534TVf1L3Y",
   authDomain:"fubonid.firebaseapp.com",
@@ -142,7 +140,7 @@ const isD=s=>typeof s=='string'&&/^\d{4}-\d\d-\d\d$/.test(s);
 let S={view:'board',zone:innerWidth<700?0:-1,floor:1,all:false,filter:'',cat:''};
 try{Object.assign(S,JSON.parse(ls('ui')||'{}'))}catch(e){}
 S.filter='';
-let P={},db=null,F=null,live=false,ro=true,netErr='';
+let P={},db=null,F=null,live=false,netErr='';
 $('ver').textContent='V'+APP_VERSION+'・排程 '+PLAN_VERSION;
 const keep=()=>ls('ui',JSON.stringify(S));
 const base=(f,t)=>D.cells[f][t]||{},rec=(f,t)=>(P[f]||{})[t]||{};
@@ -210,14 +208,14 @@ for(const t of['board','floor','photos'])$('tab-'+t).onclick=()=>show(t);
 function refresh(f,ids){for(const w of document.querySelectorAll('.cell')){const[a,t]=w.dataset.k.split('|');if(a==f&&(!ids||ids.includes(t)))paint(w)}
  if(S.view=='board')stats();else{tower(f);heads()}}
 let tt;function toast(m,undo,label){$('tM').textContent=m;$('tU').hidden=!undo;$('tU').textContent=label||'復原';$('tU').onclick=()=>{$('toast').hidden=true;undo()};$('toast').hidden=false;clearTimeout(tt);tt=setTimeout(()=>$('toast').hidden=true,undo?6000:5000)}
-const why=e=>({'permission-denied':'沒有登記權限，請重新登入','resource-exhausted':'今天的雲端免費用量已滿','invalid-argument':'內容太大或格式不符'})[e&&e.code]||'請確認網路後再試';
+const why=e=>({'permission-denied':'Firebase 規則尚未開放寫入','resource-exhausted':'今天的雲端免費用量已滿','invalid-argument':'內容太大或格式不符'})[e&&e.code]||'請確認網路後再試';
 const ref=(...p)=>F.doc(db,...ROOT,...p),col=n=>F.collection(db,...ROOT,n);
 // 等雲端確認；離線或太慢時先存在這支裝置，連線後會自動補傳
 function settle(p,bad){let late=false;p.catch(e=>{if(late)toast(bad+why(e))});return Promise.race([p.then(()=>'ok'),new Promise(r=>setTimeout(()=>{late=true;r('wait')},navigator.onLine?4000:300))])}
 const later='已先存在這支裝置，連線後自動同步';
 // 只合併寫入這一格，不會動到其他工項或其他樓層
 const save=(f,t,patch)=>settle(F.setDoc(ref('progress','F'+p2(f)),{f:+f,[t]:{...patch,by:$('who').value.trim(),at:Date.now(),v:PLAN_VERSION}},{merge:true}),f+'樓 '+T[t].n+' 沒有存成功：');
-const locked=()=>{if(live&&!ro)return false;if(!live)toast(netErr||'還沒連上雲端，暫時無法登記');else toast('目前是查看模式，登入後才能登記',login,'登入');return true};
+const locked=()=>{if(live)return false;toast(netErr||'還沒連上雲端，暫時無法登記');return true};
 document.addEventListener('click',ev=>{const b=ev.target.closest('[data-a]');if(!b)return;const[f,t]=b.closest('.cell').dataset.k.split('|');
  if(b.dataset.a=='note')return openNote(f,t);if(locked())return;
  const i=info(f,t),old={d:i.r.d??null,dt:i.r.dt??null},nm=f+'樓 '+T[t].n,bad=e=>toast(nm+' 沒有存成功：'+why(e));
@@ -229,10 +227,10 @@ let cur=null;
 function openNote(f,t,d){const i=info(f,t);cur={f,t};$('dT').textContent=f+'樓　'+T[t].n;
  const plan=T[t].one?'預計 '+full(i.b.e):i.b.s||i.b.e?'預計 '+(i.b.s?full(i.b.s):i.b.x=='完成'?'已開始':i.b.x||'未排')+' 至 '+full(i.b.e):i.b.x?'排程表標示：'+i.b.x:i.b.d?'排程表標示完成':'排程表未排日期';
  $('dP').textContent=D.zones[T[t].z]+'・'+plan+(i.b.y?'（原表年份為 2026，已更正）':'')+(i.b.m?'・排程表註記：'+i.b.m:'')+(i.r.at?'・最後更新 '+stamp(i.r.at)+(i.r.by?' '+i.r.by:''):'');
- $('iS').parentNode.hidden=!!T[t].one;$('iS').value=d?d.s:i.r.s||'';$('iE').value=d?d.e:i.r.e||'';$('iN').value=d?d.n:i.r.n||'';$('dE').textContent='';$('bSave').disabled=false;const no=ro||!live;for(const x of['iS','iE','iN'])$(x).readOnly=no;$('bSave').hidden=$('bReset').hidden=no;$('bClose').textContent=no?'關閉':'取消';$('dlg').showModal()}
+ $('iS').parentNode.hidden=!!T[t].one;$('iS').value=d?d.s:i.r.s||'';$('iE').value=d?d.e:i.r.e||'';$('iN').value=d?d.n:i.r.n||'';$('dE').textContent='';$('bSave').disabled=false;const no=!live;for(const x of['iS','iE','iN'])$(x).readOnly=no;$('bSave').hidden=$('bReset').hidden=no;$('bClose').textContent=no?'關閉':'取消';$('dlg').showModal()}
 $('bReset').onclick=()=>{$('iS').value=$('iE').value=''};$('bClose').onclick=()=>$('dlg').close();
 $('dlg').addEventListener('close',()=>cur=null);
-$('frm').onsubmit=async ev=>{ev.preventDefault();if(!cur)return;if(!live||ro)return;
+$('frm').onsubmit=async ev=>{ev.preventDefault();if(!cur)return;if(!live)return;
  const{f,t}=cur,i=info(f,t),s=$('iS').value||null,e=$('iE').value||null,s2=s||i.b.s,e2=e||i.b.e;
  if((s||e)&&s2&&e2&&e2<s2){$('dE').textContent='完成日（'+md(e2)+'）早於開始日（'+md(s2)+'），請再確認。';return}
  $('bSave').disabled=true;$('dE').textContent='';
@@ -257,8 +255,8 @@ function watch(){const k=S.all?'*':String(S.floor);if(!db||k==sub)return;sub=k;i
  const q=S.all?F.query(col('photos'),F.orderBy('t','desc'),F.limit(40)):F.query(col('photos'),F.where('f','==',S.floor));
  off=F.onSnapshot(q,{includeMetadataChanges:true},s=>{if(sub!=k)return;docs=s.docs.map(d=>{const v=d.data({serverTimestamps:'estimate'});return{...v,id:d.id,wait:d.metadata.hasPendingWrites,up:v.up&&v.up.toMillis?v.up.toMillis():v.t}});if(!s.metadata.fromCache||docs.length)ready=true;perr=s.metadata.fromCache&&!navigator.onLine?'目前離線，顯示這支裝置存過的照片；新照片會在連線後自動上傳。':'';draw()},e=>{perr=e.code=='permission-denied'?'照片讀不到：Firebase 規則還沒設定好。':'照片讀取中斷，請重新整理頁面。';ready=true;sub='';draw()})}
 function draw(){if(S.view!='photos')return;
- const m=perr||(!live?netErr||'連線中…':S.all?'顯示各樓層最新 40 張'+(ro?'。':'；要上傳請先選樓層。'):'');
- $('pmsg').textContent=m;$('pmsg').hidden=!m;$('secs').classList.toggle('dis',!live||ro);
+ const m=perr||(!live?netErr||'連線中…':S.all?'顯示各樓層最新 40 張'+'；要上傳請先選樓層。':'');
+ $('pmsg').textContent=m;$('pmsg').hidden=!m;$('secs').classList.toggle('dis',!live);
  const list=[...up.values()].filter(u=>!docs.some(d=>d.id==u.id)).filter(u=>S.all||u.f==S.floor).concat(docs).sort((a,b)=>b.t-a.t);
  for(const box of $('secs').querySelectorAll('.pics')){const z=box.id.slice(3),L=list.filter(p=>z=='*'?!S.cat||p.z==S.cat:(CAT.some(c=>c[0]==p.z)?p.z:'all')==z);
   const want=L.map(card);let at=box.firstChild;for(const c of want){if(c===at)at=at.nextSibling;else box.insertBefore(c,at)}while(at){const n=at.nextSibling;at.remove();at=n}
@@ -275,7 +273,7 @@ function card(p){let c=cards.get(p.id);if(!c){const im=el('img',{alt:'',loading:
  c.p=p;
  c.tm.textContent=p.state?(p.state=='err'?'尚未上傳':'上傳中…'):p.wait?'待上傳 '+stamp(p.t):'上傳 '+stamp(p.up||p.t);c.sm.textContent=[p.f+'樓 '+catN(p.z),p.by].filter(Boolean).join('・');
  c.re.hidden=p.state!='err';if(p.state=='err'){c.st.textContent=p.msg;c.st.className='bad'}else if(c.st.className){c.st.className='';c.st.textContent=''}
- const edit=live&&!ro;c.ta.readOnly=!edit;c.del.hidden=!edit||p.state=='up';if(!p.state&&drafts[p.id]==null&&document.activeElement!=c.ta&&c.ta.value!=(p.n||''))c.ta.value=p.n||'';return c}
+ const edit=live;c.ta.readOnly=!edit;c.del.hidden=!edit||p.state=='up';if(!p.state&&drafts[p.id]==null&&document.activeElement!=c.ta&&c.ta.value!=(p.n||''))c.ta.value=p.n||'';return c}
 async function cap(c){const p=c.p,v=drafts[p.id];if(v==null||p.state||c.busy)return;if(v==(p.n||'')){delete drafts[p.id];return}
  c.busy=true;c.st.textContent='儲存中…';try{const x=await settle(F.updateDoc(ref('photos',p.id),{n:v}),'照片說明沒有存成功：');c.p={...c.p,n:v};if(drafts[p.id]==v)delete drafts[p.id];c.st.textContent=x=='wait'?'待連線同步':'文字已儲存'}catch(e){c.st.textContent='文字未存成功：'+why(e)}c.busy=false;if(drafts[p.id]!=null&&drafts[p.id]!=v)cap(c)}
 async function kill(c){const p=c.p;if(p.state){up.delete(p.id);cards.delete(p.id);draw();return}
@@ -284,7 +282,7 @@ async function shrink(file){let src;try{src=await createImageBitmap(file,{imageO
  const w=src.naturalWidth||src.width,h=src.naturalHeight||src.height;let k=Math.min(1,1600/Math.max(w,h)),q=.8,b;
  do{const c=el('canvas',{width:Math.round(w*k),height:Math.round(h*k)});c.getContext('2d').drawImage(src,0,0,c.width,c.height);b=await new Promise(r=>c.toBlob(r,'image/jpeg',q));if(!b)throw 0;k*=.85;q=Math.max(.6,q-.07)}while(b.size>7e5);
  if(src.close)src.close();return new Uint8Array(await b.arrayBuffer())}
-function begin(z,file){if(!live||ro)return;const u={id:F.doc(col('photos')).id,f:S.floor,z,t:Date.now(),by:$('who').value.trim(),n:'',file,url:URL.createObjectURL(file),state:'up'};up.set(u.id,u);draw();send(u)}
+function begin(z,file){if(!live)return;const u={id:F.doc(col('photos')).id,f:S.floor,z,t:Date.now(),by:$('who').value.trim(),n:'',file,url:URL.createObjectURL(file),state:'up'};up.set(u.id,u);draw();send(u)}
 let line=Promise.resolve();
 function send(u){if(!u)return;u.state='up';draw();line=line.then(async()=>{if(!up.has(u.id))return;
  try{if(!u.bytes)try{u.bytes=await shrink(u.file)}catch(e){throw{msg:'這個檔案無法讀取，請改用 JPG 或 PNG'}}
@@ -299,33 +297,20 @@ $('bigX').onclick=()=>$('big').close();$('big').onclick=e=>{if(e.target==$('big'
 $('who').value=ls('who')||'';$('who').oninput=()=>ls('who',$('who').value);
 show(['board','floor','photos'].includes(S.view)?S.view:'board');
 let day=iso(new Date());document.addEventListener('visibilitychange',()=>{const n=iso(new Date());if(!document.hidden&&n!=day){day=n;show(S.view)}});
-/* ---------- 登入 ---------- */
-function login(){$('aU').value=STAFF_EMAIL;$('aP').value='';$('aE').textContent='';$('ask').showModal();$('aP').focus()}
-$('aX').onclick=()=>$('ask').close();
-let U=null,auth=null;
-$('auth').onclick=()=>{if(ro)login();else U.signOut(auth).then(()=>toast('已登出，改為查看模式'))};
-$('askF').onsubmit=async ev=>{ev.preventDefault();$('aGo').disabled=true;$('aE').textContent='';
- try{await U.signInWithEmailAndPassword(auth,STAFF_EMAIL,$('aP').value);$('ask').close();toast('登入成功，可以開始登記')}
- catch(e){$('aE').textContent=({'auth/invalid-credential':'密碼不正確。','auth/wrong-password':'密碼不正確。','auth/user-not-found':'Firebase 還沒建立現場帳號。','auth/operation-not-allowed':'Firebase 還沒啟用「電子郵件/密碼」登入。','auth/configuration-not-found':'Firebase 還沒啟用 Authentication。','auth/too-many-requests':'嘗試太多次，請稍後再試。','auth/network-request-failed':'網路不通，請稍後再試。'})[e.code]||'登入失敗（'+e.code+'）'}
- $('aP').value='';$('aGo').disabled=false};
-function mode(){$('who').hidden=ro;$('auth').hidden=!auth;$('auth').textContent=ro?'登入登記':'登出';if(S.view=='photos')draw()}
-
 /* ---------- 即時同步 ---------- */
 let meta=null,err=false;
-function sync(){if(err)return;const m=meta;$('sync').textContent=!m?'連線中…':m.hasPendingWrites?(navigator.onLine?'同步中…':'離線，待同步'):!navigator.onLine?'離線，顯示上次資料':m.fromCache?'連線中…':'已同步'+(ro?'（查看）':'')}
+function sync(){if(err)return;const m=meta;$('sync').textContent=!m?'連線中…':m.hasPendingWrites?(navigator.onLine?'同步中…':'離線，待同步'):!navigator.onLine?'離線，顯示上次資料':m.fromCache?'連線中…':'已同步'}
 addEventListener('online',sync);addEventListener('offline',sync);
 function stop(m){err=true;netErr=m;$('sync').textContent=m;if(S.view=='photos')draw()}
-mode();
 (async()=>{let A;
- try{const B='https://www.gstatic.com/firebasejs/12.4.0/firebase-';[A,F,U]=await Promise.all([import(B+'app.js'),import(B+'firestore.js'),import(B+'auth.js')])}
+ try{const B='https://www.gstatic.com/firebasejs/12.4.0/firebase-';[A,F]=await Promise.all([import(B+'app.js'),import(B+'firestore.js')])}
  catch(e){stop('連不到 Firebase，請確認網路後重新整理');return}
  const app=A.initializeApp(firebaseConfig);
  try{db=F.initializeFirestore(app,{localCache:F.persistentLocalCache({tabManager:F.persistentMultipleTabManager()})})}catch(e){db=F.getFirestore(app)}
- try{auth=U.getAuth(app);U.onAuthStateChanged(auth,u=>{ro=!(u&&u.email==STAFF_EMAIL);mode();sync()})}catch(e){auth=null}
  F.onSnapshot(col('progress'),{includeMetadataChanges:true},q=>{const n={};q.docs.forEach(d=>{const f=+d.id.slice(1);if(D.cells[f])n[f]=d.data()});
   for(const f of FL){const a=P[f]||{},b=n[f]||{},ch=Object.keys(T).filter(t=>JSON.stringify(a[t])!=JSON.stringify(b[t]));P[f]=b;if(ch.length)refresh(f,ch)}
   meta=q.metadata;const first=!live&&(!meta.fromCache||q.size>0);if(first){live=true;if(S.view=='photos')draw()}sync()
- },e=>{live=false;stop(e.code=='permission-denied'?'Firebase 規則還沒設定，請看 README':'雲端連線中斷，請重新整理')});
+ },e=>{live=false;stop(e.code=='permission-denied'?'Firebase 規則還沒開放，請看 README':'雲端連線中斷，請重新整理')});
  if(S.view=='photos')watch()})();
 
 /* ---------- 網頁有新版時提醒 ---------- */
