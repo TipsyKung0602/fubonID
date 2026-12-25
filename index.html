@@ -135,7 +135,7 @@ dialog h2{margin:0 0 4px;font-size:20px;line-height:1.25}dialog p{margin:0 0 10p
    資料存在 Firebase，不在這個檔案裡。更新版本時只要覆蓋 index.html，已登記的進度、備註與照片都會保留。
    不可更改：DATA_ROOT、樓層編號、工項代碼（a1、b3…）。它們是對應舊資料的鑰匙；新增工項請用沒用過的代碼。
    c5、c6（廁所C區清潔、點交）自 V2.3 起歸在「整層點交」，代碼沿用。 */
-const APP_VERSION='2.4', PLAN_VERSION='1224 R4';
+const APP_VERSION='2.5', PLAN_VERSION='1224 R4';
 const DATA_ROOT='main', ROOT=['siteProgress',DATA_ROOT];
 const firebaseConfig={
   apiKey:"AIzaSyBtc-oF__C1fDaw3ns_BeCIB534TVf1L3Y",
@@ -212,17 +212,16 @@ function paintW(w){const[f,t]=w.dataset.k.split('|'),i=info(f,t),lab=f+'樓 '+D.
  L.setAttribute('aria-label',lab+'，'+(tag||'未完成')+(i.s?'，開始 '+md(i.s):'')+(i.e?'，完成 '+md(i.e):''));
  const txt=i.note||(i.moved?'日期已變動':''),long=txt.length>8||txt.includes('\n'),N=el('button',{className:'nb'+(txt?' has':''),title:txt||'備註'},el('span',{textContent:!txt?'＋ 備註':long?'修改備註':txt}));N.dataset.a='note';N.setAttribute('aria-label',lab+' 備註：'+(txt||'無'));
  w.classList.toggle('lg',long);w.replaceChildren(L,N);if(long){const m=el('button',{className:'nt',textContent:txt});m.dataset.a='note';w.append(m)}}
-const held=new Set(); // 剛點亮的先留在畫面上，方便復原；換篩選或分頁後才收起
+let quiet=0; // 完成的工項收起後，下一項會往上補位；短暫不接受點擊，避免誤觸
 function wList(k){const a=k=='late'?'':wStart(k),z=a&&plus(a,6),o=[];
  for(const t of D.tasks){if(S.wz>=0&&t[1]!=S.wz||S.wt&&t[2]!=S.wt)continue;
-  for(const f of FL){if(S.wf&&f!=S.wf)continue;const i=info(f,t[0]),s=i.s||i.e,e=i.e||i.s,h=held.has(f+'|'+t[0]);if(!s||i.na)continue;
-   if(k=='late'?i.k=='late'||h&&i.done&&e<iso(new Date()):s<=z&&e>=a&&(!S.wu||!i.done||h))o.push({f,t:t[0],z:t[1],s,e,done:i.done})}}
+  for(const f of FL){if(S.wf&&f!=S.wf)continue;const i=info(f,t[0]),s=i.s||i.e,e=i.e||i.s;if(!s||i.na)continue;
+   if(k=='late'?i.k=='late':s<=z&&e>=a&&(!S.wu||!i.done))o.push({f,t:t[0],z:t[1],s,e,done:i.done})}}
  return o.sort((x,y)=>x.z-y.z||(x.e<y.e?-1:x.e>y.e?1:x.f-y.f))}
 let wSig='';
 const sigOf=()=>Object.keys(WN).map(k=>wList(k).map(x=>x.f+x.t).join()).join('/');
 function wCount(){for(const k in WN){const L=wList(k),u=L.filter(x=>!x.done).length,c=$('wn-'+k);if(c)c.textContent=k=='late'?u+' 項':'未完成 '+u+'／共 '+L.length;const b=$('wb-'+k);if(b)b.textContent=u}}
 function week(hold){keep();
- if(!hold)held.clear();
  const zs=[[-1,'全部區域'],...D.zones.map((z,i)=>[i,z])],ns=[...new Set(D.tasks.filter(t=>S.wz<0||t[1]==S.wz).map(t=>t[2]))];if(S.wt&&!ns.includes(S.wt))S.wt='';
  if(!FL.includes(S.wf))S.wf=0;
  $('wF').replaceChildren(el('option',{value:0,textContent:'全部樓層'}),...FL.map(f=>el('option',{value:f,textContent:f+' 樓'})));$('wF').value=S.wf;
@@ -283,9 +282,8 @@ function show(v){S.view=v;keep();for(const t of['week','board','floor','photos']
 for(const t of['week','board','floor','photos'])$('tab-'+t).onclick=()=>show(t);
 
 /* ---------- 寫入 ---------- */
-function refresh(f,ids){if(S.view=='week'){for(const w of document.querySelectorAll('.wc')){const[a,t]=w.dataset.k.split('|');if(a==f&&ids.includes(t))held.add(w.dataset.k)}}
- for(const w of document.querySelectorAll('.cell')){const[a,t]=w.dataset.k.split('|');if(a==f&&(!ids||ids.includes(t)))paint(w)}
- if(S.view=='week'){if(sigOf()!=wSig)week(true);else wCount()}else if(S.view=='board')stats();else{tower(f);heads()}}
+function refresh(f,ids){for(const w of document.querySelectorAll('.cell')){const[a,t]=w.dataset.k.split('|');if(a==f&&(!ids||ids.includes(t)))paint(w)}
+ if(S.view=='week'){if(sigOf()!=wSig){quiet=Date.now()+500;week(true)}else wCount()}else if(S.view=='board')stats();else{tower(f);heads()}}
 let tt;function toast(m,undo,label){$('tM').textContent=m;$('tU').hidden=!undo;$('tU').textContent=label||'復原';$('tU').onclick=()=>{$('toast').hidden=true;undo()};$('toast').hidden=false;clearTimeout(tt);tt=setTimeout(()=>$('toast').hidden=true,undo?6000:5000)}
 const why=e=>({'permission-denied':'Firebase 規則尚未開放寫入','resource-exhausted':'今天的雲端免費用量已滿','invalid-argument':'內容太大或格式不符'})[e&&e.code]||'請確認網路後再試';
 const ref=(...p)=>F.doc(db,...ROOT,...p),col=n=>F.collection(db,...ROOT,n);
@@ -296,7 +294,7 @@ const later='已先存在這支裝置，連線後自動同步';
 const save=(f,t,patch)=>settle(F.setDoc(ref('progress','F'+p2(f)),{f:+f,[t]:{...patch,by:$('who').value.trim(),at:Date.now(),v:PLAN_VERSION}},{merge:true}),f+'樓 '+T[t].n+' 沒有存成功：');
 const locked=()=>{if(live)return false;toast(netErr||'還沒連上雲端，暫時無法登記');return true};
 document.addEventListener('click',ev=>{const b=ev.target.closest('[data-a]');if(!b)return;const[f,t]=b.closest('.cell').dataset.k.split('|');
- if(b.dataset.a=='note')return openNote(f,t);if(locked())return;
+ if(S.view=='week'&&Date.now()<quiet)return;if(b.dataset.a=='note')return openNote(f,t);if(locked())return;
  const i=info(f,t),old={d:i.r.d??null,dt:i.r.dt??null,w:i.r.w??null,wt:i.r.wt??null},to=i.done?0:i.work?2:1,nm=f+'樓 '+T[t].n,bad=e=>toast(nm+' 沒有存成功：'+why(e));
  const say=x=>toast(nm+['：已熄燈，回到未施作','：施作中','：完成'][to]+(x=='wait'?'（待連線同步）':''),()=>save(f,t,old).catch(bad));say();
  save(f,t,to==1?{w:1,wt:Date.now(),d:0,dt:null}:to==2?{d:1,dt:Date.now(),w:0}:{d:0,dt:null,w:0,wt:null}).then(x=>{if(x=='wait')say(x)},bad)});
